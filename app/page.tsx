@@ -1,24 +1,14 @@
 'use client';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  LayoutDashboard,
-  Wallet,
-  ChartPie,
-  ShieldCheck,
-  ArrowDownToLine,
-  GitCompareArrows,
-  ReceiptText,
-  Settings,
   Plus,
   ChevronDown,
-  ChevronRight,
   Eye,
   EyeOff,
   Sun,
   Moon,
   Menu,
   X,
-  Database,
   ChartNoAxesCombined,
   LockKeyhole,
   Users,
@@ -49,41 +39,7 @@ import { Panel, Empty, Health, HoldingTable, EventTable, fmtMoney, fmtQty } from
 import { Overview, Allocation } from './components/overview';
 import { Imports, Reconcile, Tax, SettingsPage, exportLedger } from './components/operations';
 import { EntryDialog, HoldingDrawer, type FormMode } from './components/dialogs';
-const navigation = [
-  {
-    section: 'PORTFOLIO',
-    items: [
-      { name: 'Overview', icon: LayoutDashboard },
-      { name: 'Holdings', icon: Wallet },
-      { name: 'Allocation', icon: ChartPie },
-      { name: 'Data quality', icon: ShieldCheck },
-    ],
-  },
-  {
-    section: 'OPERATIONS',
-    items: [
-      { name: 'Imports', icon: ArrowDownToLine },
-      { name: 'Reconcile', icon: GitCompareArrows },
-    ],
-  },
-  {
-    section: 'TAX & SYSTEM',
-    items: [
-      { name: 'Tax & income', icon: ReceiptText },
-      { name: 'Settings', icon: Settings },
-    ],
-  },
-];
-const descriptions: Record<string, string> = {
-  Overview: 'Track your household’s investments and portfolio value.',
-  Holdings: 'Review your positions, acquisition lots and transactions.',
-  Allocation: 'Understand where your portfolio value is concentrated.',
-  'Data quality': 'Review missing valuations and incomplete transaction history.',
-  Imports: 'Import CAS PDFs, broker tradebooks and depository statements.',
-  Reconcile: 'Compare recorded holdings with statement balances.',
-  'Tax & income': 'Review realized FIFO gains and recorded income by financial year.',
-  Settings: 'Manage family members and portfolio data.',
-};
+import { navigation, pages, type PageId } from './navigation';
 // Browser preferences are read only after hydration; storage may be unavailable in private browsers.
 function readPreference(key: string) {
   try {
@@ -105,7 +61,7 @@ export default function Home() {
     [ready, setReady] = useState(false),
     [asOf, setAsOf] = useState<string | null>(null),
     [state, setState] = useState<Snapshot>(initial),
-    [page, setPage] = useState('Overview'),
+    [page, setPage] = useState<PageId>('overview'),
     [member, setMember] = useState('all'),
     [bucket, setBucket] = useState<Kind | 'all'>('all'),
     [privacy, setPrivacy] = useState(false),
@@ -263,9 +219,9 @@ export default function Home() {
       setBusy(false);
     }
   }
-  function go(next: string) {
-    if (readOnly && ['Imports', 'Reconcile', 'Settings'].includes(next)) return;
+  function go(next: PageId) {
     setPage(next);
+    setTab('Positions');
     setSearch('');
     setNavOpen(false);
     setSelected(null);
@@ -289,7 +245,7 @@ export default function Home() {
     setSelected(null);
     setToast('');
     setVaultError('');
-    go('Overview');
+    go('overview');
   }
   function switchMode() {
     if (busy || loading || vaultBusy) return;
@@ -298,7 +254,7 @@ export default function Home() {
     setLoading(true);
     setMode(mode === 'sample' ? 'real' : 'sample');
     setToast('');
-    go('Overview');
+    go('overview');
   }
   async function accessVault(password: string, backup?: File) {
     setVaultBusy(true);
@@ -313,7 +269,7 @@ export default function Home() {
       setVaultKnown(true);
       setLoading(true);
       setVaultKey(key);
-      go('Overview');
+      go('overview');
     } catch (e) {
       setVaultError((e as Error).message);
     } finally {
@@ -374,7 +330,7 @@ export default function Home() {
       <a className="skip-link" href="#main-content">
         Skip to content
       </a>
-      <aside className={'sidebar ' + (navOpen ? 'sidebar-open' : '')}>
+      <aside id="workspace-sidebar" className={'sidebar ' + (navOpen ? 'sidebar-open' : '')}>
         <div className="brand">
           <div className="brandmark">
             <ChartNoAxesCombined size={24} strokeWidth={2.2} />
@@ -394,33 +350,30 @@ export default function Home() {
           </button>
         </div>
         <nav aria-label="Main navigation">
-          {navigation
-            .map((group) => ({
-              ...group,
-              items: group.items.filter(
-                (n) => !readOnly || !['Imports', 'Reconcile', 'Settings'].includes(n.name),
-              ),
-            }))
-            .filter((group) => group.items.length)
-            .map((group) => (
-              <div className="nav-group" key={group.section}>
-                <div className="nav-caption">{group.section}</div>
-                {group.items.map((n) => (
+          {navigation.map((group) => (
+            <div className="nav-group" key={group.section}>
+              <div className="nav-caption">{group.section}</div>
+              {group.items.map((id) => {
+                const item = pages[id];
+                return (
                   <button
-                    key={n.name}
-                    className={'nav-item ' + (page === n.name ? 'active' : '')}
-                    onClick={() => go(n.name)}
-                    aria-current={page === n.name ? 'page' : undefined}
+                    key={id}
+                    className={'nav-item ' + (page === id ? 'active' : '')}
+                    onClick={() => go(id)}
+                    aria-current={page === id ? 'page' : undefined}
                   >
-                    <n.icon size={19} strokeWidth={1.8} />
-                    <span>{n.name}</span>
-                    {n.name === 'Data quality' && allQuality > 0 && (
-                      <span className="nav-count">{allQuality}</span>
+                    <item.icon size={18} strokeWidth={1.8} />
+                    <span>{item.label}</span>
+                    {id === 'health' && allQuality > 0 && (
+                      <span className="nav-count" aria-label={`${allQuality} issues`}>
+                        {allQuality}
+                      </span>
                     )}
                   </button>
-                ))}
-              </div>
-            ))}
+                );
+              })}
+            </div>
+          ))}
         </nav>
         <div className="sidebar-bottom">
           <div className="db-status">
@@ -455,11 +408,13 @@ export default function Home() {
             <button
               className="icon-button mobile-menu"
               aria-label="Open navigation"
+              aria-expanded={navOpen}
+              aria-controls="workspace-sidebar"
               onClick={() => setNavOpen(true)}
             >
               <Menu size={22} />
             </button>
-            <b>{page}</b>
+            <b>{pages[page].label}</b>
           </div>
           <div className="header-actions">
             <button
@@ -531,16 +486,17 @@ export default function Home() {
           )}
           <div className="page-heading">
             <div>
-              <h1>{page === 'Overview' ? 'Your portfolio' : page}</h1>
-              <p>{descriptions[page]}</p>
+              <h1>{page === 'overview' ? 'Your portfolio' : pages[page].label}</h1>
+              <p>{pages[page].description}</p>
             </div>
-            {!readOnly && (
-              <button className="primary add-button" disabled={loading || busy} onClick={add}>
-                <Plus size={19} /> Add transaction
-              </button>
-            )}
+            {!readOnly &&
+              (page === 'overview' || page === 'holdings' || page === 'transactions') && (
+                <button className="primary add-button" disabled={loading || busy} onClick={add}>
+                  <Plus size={19} /> Add transaction
+                </button>
+              )}
           </div>
-          {!vaultLocked && !['Imports', 'Settings'].includes(page) && (
+          {!vaultLocked && !['imports', 'settings'].includes(page) && (
             <div className="scopebar">
               <div className="scopes">
                 <label>
@@ -616,7 +572,7 @@ export default function Home() {
             </div>
           ) : (
             <>
-              {page === 'Overview' && (
+              {page === 'overview' && (
                 <Overview
                   entries={scoped}
                   balances={scopedBalances}
@@ -631,19 +587,14 @@ export default function Home() {
                   add={readOnly ? undefined : add}
                 />
               )}
-              {page === 'Holdings' && (
+              {page === 'holdings' && (
                 <Panel
-                  title="Investment ledger"
-                  description={`${holdings.length} open positions · ${scoped.length} active transactions`}
-                  action={
-                    <button className="secondary" onClick={() => exportLedger(state, scoped)}>
-                      <Download size={16} /> Export CSV
-                    </button>
-                  }
+                  title="Portfolio holdings"
+                  description={`${holdings.length} open positions across your selected accounts`}
                 >
                   <div className="table-toolbar">
                     <div className="tabs">
-                      {['Positions', 'Open lots', 'Ledger events'].map((t) => (
+                      {['Positions', 'Open lots'].map((t) => (
                         <button
                           key={t}
                           className={t === tab ? 'selected' : ''}
@@ -670,26 +621,6 @@ export default function Home() {
                       name={name}
                       onSelect={setSelected}
                       onAdd={readOnly ? undefined : add}
-                    />
-                  ) : tab === 'Ledger events' ? (
-                    <EventTable
-                      entries={filteredEvents}
-                      privacy={privacy}
-                      name={name}
-                      reverse={
-                        readOnly
-                          ? undefined
-                          : (id) => {
-                              if (
-                                confirm(
-                                  'Reverse this transaction? The original entry will remain in the audit ledger.',
-                                )
-                              )
-                                request({ action: 'reverse', id }, 'Transaction reversed').catch(
-                                  () => {},
-                                );
-                            }
-                      }
                     />
                   ) : (
                     <div className="table-scroll">
@@ -727,8 +658,53 @@ export default function Home() {
                   )}
                 </Panel>
               )}
-              {page === 'Allocation' && <Allocation holdings={holdings} privacy={privacy} />}
-              {page === 'Data quality' && (
+              {page === 'transactions' && (
+                <Panel
+                  title="Transaction history"
+                  description={`${filteredEvents.length} of ${scoped.length} recorded transactions`}
+                  action={
+                    <button
+                      className="secondary"
+                      onClick={() => exportLedger(state, filteredEvents)}
+                    >
+                      <Download size={16} /> Export CSV
+                    </button>
+                  }
+                >
+                  <div className="table-toolbar transaction-toolbar">
+                    <div className="search-field">
+                      <Search size={17} />
+                      <input
+                        aria-label="Search transactions"
+                        placeholder="Search transactions…"
+                        value={search}
+                        onChange={(e) => setSearch(e.target.value)}
+                      />
+                    </div>
+                  </div>
+                  <EventTable
+                    entries={filteredEvents}
+                    privacy={privacy}
+                    name={name}
+                    reverse={
+                      readOnly
+                        ? undefined
+                        : (id) => {
+                            if (
+                              confirm(
+                                'Reverse this transaction? The original entry will remain in the audit ledger.',
+                              )
+                            )
+                              request({ action: 'reverse', id }, 'Transaction reversed').catch(
+                                () => {},
+                              );
+                          }
+                    }
+                  />
+                </Panel>
+              )}
+              {page === 'allocation' && <Allocation holdings={holdings} privacy={privacy} />}
+              {page === 'health' && (
                 <>
                   {unknownCosts.length > 0 && (
                     <Panel
@@ -820,36 +796,50 @@ export default function Home() {
                   </Panel>
                 </>
               )}
-              {page === 'Imports' && (
-                <Imports
-                  key={mode}
-                  maxBytes={8_000_000}
-                  state={state}
-                  privacy={privacy}
-                  request={request}
-                  busy={busy}
-                  onMember={() => setForm('member')}
-                />
-              )}
-              {page === 'Reconcile' && (
+              {page === 'imports' &&
+                (readOnly ? (
+                  <Panel
+                    title="Import statements into your private vault"
+                    description="CAS PDFs, broker tradebooks and depository exports stay on this device."
+                    action={
+                      <button className="primary" disabled={busy || loading} onClick={switchMode}>
+                        Open private vault <ArrowRight size={16} />
+                      </button>
+                    }
+                  >
+                    <Empty text="The sample portfolio is read-only. Unlock or create your private vault to import your own investments." />
+                  </Panel>
+                ) : (
+                  <Imports
+                    key={mode}
+                    maxBytes={8_000_000}
+                    state={state}
+                    privacy={privacy}
+                    request={request}
+                    busy={busy}
+                    onMember={() => setForm('member')}
+                  />
+                ))}
+              {page === 'reconcile' && (
                 <Reconcile
                   state={state}
                   member={member}
                   bucket={bucket}
                   privacy={privacy}
                   name={name}
-                  onAdd={addBalance}
+                  onAdd={readOnly ? undefined : addBalance}
                 />
               )}
-              {page === 'Tax & income' && <Tax result={result} privacy={privacy} name={name} />}
-              {page === 'Settings' && (
+              {page === 'tax' && <Tax result={result} privacy={privacy} name={name} />}
+              {page === 'settings' && (
                 <SettingsPage
                   request={request}
                   busy={busy}
                   state={state}
                   mode={mode}
                   privacy={privacy}
-                  onMember={() => setForm('member')}
+                  onMember={readOnly ? undefined : () => setForm('member')}
+                  onOpenVault={readOnly ? switchMode : undefined}
                 />
               )}
             </>

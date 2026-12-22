@@ -433,7 +433,7 @@ export function Reconcile({
   bucket: Kind | 'all';
   privacy: boolean;
   name: (id: string) => string;
-  onAdd: () => void;
+  onAdd?: () => void;
 }) {
   const balances = state.balances.filter(
     (b) => (member === 'all' || b.member === member) && (bucket === 'all' || b.kind === bucket),
@@ -443,9 +443,11 @@ export function Reconcile({
       title="Statement reconciliation"
       description="Compare declared account units with the active ledger on that statement date."
       action={
-        <button className="secondary" onClick={onAdd}>
-          <Plus size={16} /> Add balance
-        </button>
+        onAdd ? (
+          <button className="secondary" onClick={onAdd}>
+            <Plus size={16} /> Add balance
+          </button>
+        ) : undefined
       }
     >
       {balances.length ? (
@@ -498,9 +500,11 @@ export function Reconcile({
         <Empty
           text="No statement balances checked yet."
           action={
-            <button className="secondary" onClick={onAdd}>
-              Add first balance
-            </button>
+            onAdd ? (
+              <button className="secondary" onClick={onAdd}>
+                Add first balance
+              </button>
+            ) : undefined
           }
         />
       )}
@@ -643,6 +647,7 @@ export function SettingsPage({
   mode,
   privacy,
   onMember,
+  onOpenVault,
   request,
   busy,
 }: {
@@ -651,7 +656,8 @@ export function SettingsPage({
   busy: boolean;
   mode: Mode;
   privacy: boolean;
-  onMember: () => void;
+  onMember?: () => void;
+  onOpenVault?: () => void;
 }) {
   const [backupError, setBackupError] = useState('');
   return (
@@ -660,9 +666,15 @@ export function SettingsPage({
         title="Family members"
         description="Separate transaction ownership by PAN. PANs are masked in this interface."
         action={
-          <button className="secondary" onClick={onMember}>
-            <Plus size={16} /> Add member
-          </button>
+          onMember ? (
+            <button className="secondary" onClick={onMember}>
+              <Plus size={16} /> Add member
+            </button>
+          ) : onOpenVault ? (
+            <button className="secondary" onClick={onOpenVault}>
+              Open private vault <ArrowRight size={16} />
+            </button>
+          ) : undefined
         }
       >
         {state.members.length ? (
@@ -682,9 +694,11 @@ export function SettingsPage({
           <Empty
             text="Add a family member before recording transactions."
             action={
-              <button className="secondary" onClick={onMember}>
-                Add member
-              </button>
+              onMember ? (
+                <button className="secondary" onClick={onMember}>
+                  Add member
+                </button>
+              ) : undefined
             }
           />
         )}

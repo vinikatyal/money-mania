@@ -25,3 +25,32 @@ test('browser dashboard has no portfolio upload or cloud API routes', () => {
   assert.match(store, /indexedDB\.open/);
   assert.match(store, /encryptLedger/);
 });
+
+import { navigation, pages } from '../app/navigation.ts';
+
+test('all sidebar destinations have unique stable routes and rendered pages', () => {
+  const source = readFileSync(new URL('../app/page.tsx', import.meta.url), 'utf8');
+  const routes = navigation.flatMap((group) => group.items);
+  assert.deepEqual(routes, [
+    'overview',
+    'holdings',
+    'allocation',
+    'transactions',
+    'imports',
+    'reconcile',
+    'tax',
+    'health',
+    'settings',
+  ]);
+  assert.equal(new Set(routes).size, Object.keys(pages).length);
+  for (const route of routes) {
+    assert(pages[route].label);
+    assert(pages[route].description);
+    assert(source.includes(`page === '${route}'`));
+  }
+  assert(source.includes('Search transactions'));
+  assert(source.includes('onClick={() => go(id)}'));
+  assert(source.includes('aria-current={page === id'));
+  assert(!source.includes("['Positions', 'Open lots', 'Ledger events']"));
+  assert(source.includes('onAdd={readOnly ? undefined : addBalance}'));
+});

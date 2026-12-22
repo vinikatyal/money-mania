@@ -1,0 +1,67 @@
+import {
+  LayoutDashboard,
+  Wallet,
+  ChartPie,
+  ListOrdered,
+  FileUp,
+  GitCompareArrows,
+  ReceiptText,
+  ShieldCheck,
+  UsersRound,
+} from 'lucide-react';
+
+export const pages = {
+  overview: {
+    label: 'Dashboard',
+    description: 'Track your household’s portfolio value and investment performance.',
+    icon: LayoutDashboard,
+  },
+  holdings: {
+    label: 'Investments',
+    description: 'Review stocks, funds, gold bonds and other holdings across your accounts.',
+    icon: Wallet,
+  },
+  allocation: {
+    label: 'Asset allocation',
+    description: 'See how your investments are distributed across asset classes.',
+    icon: ChartPie,
+  },
+  transactions: {
+    label: 'Transactions',
+    description: 'Review purchases, sales, contributions, redemptions and income.',
+    icon: ListOrdered,
+  },
+  imports: {
+    label: 'Import statements',
+    description: 'Import CAS PDFs, broker tradebooks and depository statements.',
+    icon: FileUp,
+  },
+  reconcile: {
+    label: 'Reconcile balances',
+    description: 'Compare statement-reported holdings with your transaction history.',
+    icon: GitCompareArrows,
+  },
+  tax: {
+    label: 'Gains & income',
+    description: 'Review recorded income and realized FIFO gains by financial year.',
+    icon: ReceiptText,
+  },
+  health: {
+    label: 'Portfolio health',
+    description: 'Identify missing prices, incomplete acquisition history and other issues.',
+    icon: ShieldCheck,
+  },
+  settings: {
+    label: 'Family & vault',
+    description: 'Manage family members, encrypted backups and local portfolio data.',
+    icon: UsersRound,
+  },
+} as const;
+
+export type PageId = keyof typeof pages;
+export const navigation: { section: string; items: PageId[] }[] = [
+  { section: 'Portfolio', items: ['overview', 'holdings', 'allocation'] },
+  { section: 'Activity', items: ['transactions', 'imports', 'reconcile'] },
+  { section: 'Reports', items: ['tax', 'health'] },
+  { section: 'Workspace', items: ['settings'] },
+];

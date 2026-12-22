@@ -19,6 +19,7 @@ import {
   today,
 } from '../../lib/model';
 import { replay, portfolioHoldings } from '../../lib/ledger';
+import type { PageId } from '../navigation';
 import {
   Panel,
   Health,
@@ -51,7 +52,7 @@ export function Overview({
   privacy: boolean;
   dark: boolean;
   name: (id: string) => string;
-  go: (page: string) => void;
+  go: (page: PageId) => void;
   select: (key: string) => void;
   add?: () => void;
 }) {
@@ -151,7 +152,7 @@ export function Overview({
           </div>
           <div className="balance-bottom">
             <span>{holdings.length} open positions</span>
-            <button type="button" onClick={() => go('Holdings')} className="balance-link">
+            <button type="button" onClick={() => go('holdings')} className="balance-link">
               View holdings <ArrowRight size={16} />
             </button>
           </div>
@@ -209,7 +210,7 @@ export function Overview({
           title="Asset allocation"
           description="Breakdown of priced portfolio"
           action={
-            <button className="text-button" onClick={() => go('Allocation')}>
+            <button className="text-button" onClick={() => go('allocation')}>
               Details <ChevronRight size={16} />
             </button>
           }
@@ -256,7 +257,7 @@ export function Overview({
         title="Top holdings"
         description="Largest investments by market value"
         action={
-          <button className="text-button" onClick={() => go('Holdings')}>
+          <button className="text-button" onClick={() => go('holdings')}>
             View holdings <ChevronRight size={16} />
           </button>
         }
@@ -275,7 +276,7 @@ export function Overview({
         title="Portfolio data health"
         description="Coverage and ledger quality"
         action={
-          <button className="text-button" onClick={() => go('Data quality')}>
+          <button className="text-button" onClick={() => go('health')}>
             Review issues <ArrowRight size={16} />
           </button>
         }
