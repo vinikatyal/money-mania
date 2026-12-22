@@ -30,14 +30,23 @@ Development writes to `.next-dev/` and production builds use `.next/`. Do not re
 
 - Real records are kept only in an **IndexedDB** vault inside the current browser profile and site origin.
 - AES-256-GCM encrypts the complete ledger, with a fresh random IV per save. A non-exportable key is derived from your password with PBKDF2-SHA-256, 600,000 iterations, and a random 16-byte salt. The password and key are not persisted.
-- Refreshing the page or clicking **Lock vault** requires your password again. Switching back to the sample workspace also locks the vault. An unlocked tab can access the portfolio, so lock it when leaving the device.
+- Refreshing the page or clicking **Lock vault** requires your password again. Switching back to the sample workspace also locks the vault. The vault automatically locks after 15 minutes without activity (pending transactions or imports are allowed to finish first). Unsaved edits may be lost when the vault locks.
 - Imports are parsed in the browser. PDF passwords and source statement bytes are not sent to a server or stored. The application does not expose financial-data API endpoints.
 - IndexedDB compare-and-write transactions prevent simultaneous tabs from silently overwriting each other's edits. Imports persist only after validation completes.
 - Sample data is fictional and read-only. The real vault starts empty.
 
 No remote account, login service, or synchronization is used. Separate devices, browsers, and origins (including localhost vs. Vercel) have separate vaults. An encrypted backup is the supported way to transfer your portfolio. There is no password reset; if you lose the password, your encrypted data cannot be recovered. Clearing browser/site data or storage eviction may remove the vault. Keep encrypted backups and use a unique, strong password.
 
-Encryption at rest does not protect an unlocked vault against malicious browser extensions, a compromised device, or untrusted application updates. Only use a deployment you trust. CSV and JSON snapshot exports are unencrypted; store them securely.
+## Security controls and residual risk
+
+- Production HTML uses a per-request Content Security Policy nonce with strict-dynamic; arbitrary inline scripts and inline event handlers are blocked. Development mode permits eval for hot reload; inline CSS is permitted for charts. The Next.js server renders only the public app shell to attach a fresh nonce, never financial records.
+- Network requests are limited to the app origin, native form submissions and embedded frames are blocked, and referrer, MIME-sniffing and device-permission headers are restricted.
+- Vault password fields disable autocomplete, never submit a native form, and are cleared when an unlock/create/restore attempt starts. MoneyMania does not persist passwords; browsers and password-manager extensions can ignore autocomplete settings, so choose Never if offered a save prompt.
+- CSV exports quote cells and neutralize common formula prefixes; spreadsheet-specific behaviors vary. JSON and CSV snapshot exports are unencrypted and may contain sensitive information; prefer encrypted vault backups.
+- PDF import uses a locally served PDF.js worker with eval, XFA and WASM disabled. Statement imports have file, page and row limits and require validation before saving. Only import statements from trusted sources.
+- Dependency checks and automated regression tests complement, but do not replace, an independent security assessment.
+
+Encryption at rest does not protect an unlocked vault against malicious browser extensions, a compromised device, or untrusted application updates. Only use a deployment you trust. Authenticated encryption detects modified vault contents but cannot determine whether a valid old encrypted backup was substituted or an imported statement is accurate. No server-side account or password reset exists.
 
 ## Backup and restore
 

@@ -25,6 +25,7 @@ import {
 import { type Snapshot, type Kind, type Mode, kinds, kindLabel, today } from '../lib/model';
 import { replay, portfolioHoldings } from '../lib/ledger';
 import { isPrivacyShortcut } from '../lib/keyboard';
+import { VAULT_IDLE_TIMEOUT_MS } from '../lib/security-policy';
 import {
   createVault,
   unlockVault,
@@ -220,14 +221,14 @@ export default function Home() {
       setBusy(false);
     }
   }
-  function go(next: PageId) {
+  const go = useCallback((next: PageId) => {
     setPage(next);
     setTab('Positions');
     setSearch('');
     setNavOpen(false);
     setSelected(null);
     setError('');
-  }
+  }, []);
   function add() {
     if (readOnly) return;
     setError('');
@@ -239,7 +240,7 @@ export default function Home() {
     setError('');
     setForm(state.members.length ? 'balance' : 'member');
   }
-  function lockVault() {
+  const lockVault = useCallback(() => {
     setVaultKey(null);
     setState(initial);
     setForm(null);
@@ -247,7 +248,39 @@ export default function Home() {
     setToast('');
     setVaultError('');
     go('overview');
-  }
+  }, [go]);
+  // Lock an idle, unlocked vault. Never interrupt a write or document import.
+  useEffect(() => {
+    if (mode !== 'real' || !vaultKey || busy || loading) return;
+    let lastActivity = Date.now();
+    let timer: ReturnType<typeof setTimeout>;
+    const check = () => {
+      clearTimeout(timer);
+      const remaining = VAULT_IDLE_TIMEOUT_MS - (Date.now() - lastActivity);
+      if (remaining <= 0) lockVault();
+      else timer = setTimeout(check, remaining);
+    };
+    const activity = (event: Event) => {
+      if (!event.isTrusted) return;
+      // Account for a suspended tab before accepting new activity.
+      if (Date.now() - lastActivity >= VAULT_IDLE_TIMEOUT_MS) {
+        lockVault();
+        return;
+      }
+      lastActivity = Date.now();
+      check();
+    };
+    const events = ['pointerdown', 'keydown', 'scroll', 'input'] as const;
+    for (const event of events)
+      window.addEventListener(event, activity, { passive: true, capture: true });
+    document.addEventListener('visibilitychange', check);
+    check();
+    return () => {
+      clearTimeout(timer);
+      for (const event of events) window.removeEventListener(event, activity, true);
+      document.removeEventListener('visibilitychange', check);
+    };
+  }, [mode, vaultKey, busy, loading, lockVault]);
   function switchMode() {
     if (busy || loading || vaultBusy) return;
     if (mode === 'real') lockVault();

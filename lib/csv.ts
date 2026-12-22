@@ -113,7 +113,12 @@ export function csvString(rows: (string | number | null)[][]) {
       row
         .map((v) => {
           let s = String(v ?? '');
-          if (typeof v === 'string' && /^[=+\-@\t\r]/.test(s)) s = "'" + s;
+          // Spreadsheet apps may ignore leading whitespace or interpret fullwidth operators.
+          if (
+            typeof v === 'string' &&
+            (/[\t\r\n]/.test(s[0] || '') || /^[\s\u200B-\u200D\u2060]*[=+\-@＝＋－＠]/u.test(s))
+          )
+            s = "'" + s;
           return '"' + s.replaceAll('"', '""') + '"';
         })
         .join(','),

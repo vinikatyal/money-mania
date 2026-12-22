@@ -20,7 +20,7 @@
   "dependencies": {
     "@napi-rs/canvas": "^0.1.80",
     "lucide-react": "0.468.0",
-    "next": "15.5.12",
+    "next": "15.5.31",
     "pdfjs-dist": "^5.4.296",
     "react": "19.2.4",
     "react-dom": "19.2.4",
@@ -33,5 +33,10 @@
     "prettier": "3.9.10",
     "typescript": "5.9.3"
   },
-  "type": "module"
+  "type": "module",
+  "overrides": {
+    "postcss": "8.5.35",
+    "sharp": "0.35.6",
+    "semver": "7.8.6"
+  }
 }
