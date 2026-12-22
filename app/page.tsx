@@ -148,6 +148,7 @@ export default function Home() {
   }, [toast]);
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setNavOpen(false);
       const editing =
         e.target instanceof HTMLElement &&
         (e.target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName));
