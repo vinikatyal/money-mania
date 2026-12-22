@@ -2,12 +2,14 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   applyAction,
+  applyStatement,
   emptyLedger,
   ledgerSnapshot,
   sampleLedger,
   validateLedger,
 } from '../lib/browser-ledger.ts';
 import { deriveVaultKey, encryptLedger, decryptLedger } from '../lib/vault-crypto.ts';
+import { parseCasLines } from '../lib/statements.ts';
 
 test('browser ledger records members, trades, statement reversals, quotes and balances', () => {
   const l = emptyLedger();
@@ -83,4 +85,38 @@ test('AES-GCM vault encrypts all personal records and rejects wrong passwords an
     ),
     /Incorrect password/,
   );
+});
+
+test('browser CAS commit and undo preserve quote, balance and audit history', () => {
+  const ledger = emptyLedger();
+  applyAction(ledger, { action: 'member', name: 'Synthetic Owner', pan: 'ABCDE1234F' });
+  const member = ledger.tables.members[0].id;
+  const cas = [
+    'CAMS Consolidated Account Statement',
+    '01-Apr-2025 To 31-Mar-2026',
+    'Folio No: 12345678 / 90 PAN: ABCDE1234F',
+    'PP001-Test Flexi Cap Fund - Direct - ISIN: INF879O01027',
+    'Opening Unit Balance: 0.000',
+    '10-Apr-2025 Systematic Investment Purchase 10,000.00 125.000 80.0000 125.000',
+    '10-Apr-2025 ***Stamp Duty*** 0.50',
+    '15-Jan-2026 Redemption -2,125.00 -25.000 85.0000 100.000',
+    '15-Jan-2026 ***STT Paid*** 0.25',
+    'Closing Unit Balance: 100.000',
+    'NAV on 31-Mar-2026: INR 88.0000',
+  ];
+  const parsed = parseCasLines(cas, ledgerSnapshot(ledger), { member });
+  assert.equal(parsed.rows.length, 3);
+  applyStatement(ledger, parsed, 'cas.pdf');
+  assert.equal(ledgerSnapshot(ledger).entries.length, 2);
+  assert.equal(ledgerSnapshot(ledger).quotes[0].price, 88);
+  assert.equal(ledgerSnapshot(ledger).balances[0].units, 100);
+  assert.throws(() => applyStatement(ledger, parsed, 'repeat.pdf'), /No new/);
+  applyAction(ledger, { action: 'undo', id: ledger.tables.batches[0].id });
+  assert.equal(ledgerSnapshot(ledger).entries.length, 0);
+  assert.equal(ledgerSnapshot(ledger).quotes.length, 0);
+  assert.equal(ledgerSnapshot(ledger).balances.length, 0);
+  assert.equal(ledger.tables.reversals.length, 2);
+  assert.equal(ledger.tables.batch_quotes.length, 1);
+  assert.equal(ledger.tables.batch_balances.length, 1);
+  assert.deepEqual(validateLedger(ledger), ledger);
 });
