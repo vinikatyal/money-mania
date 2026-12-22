@@ -654,7 +654,7 @@ select,
   border-radius: 13px;
   padding: 12px;
 }
-.vault-access form {
+.vault-access .vault-credentials {
   gap: 17px;
 }
 .vault-access .field input {
@@ -664,7 +664,7 @@ select,
   min-height: 50px;
   border-radius: 30px;
 }
-.vault-access form .secondary {
+.vault-access .vault-credentials .secondary {
   min-height: 46px;
   border-radius: 30px;
   font-size: 13px;

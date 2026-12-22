@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useRef, useState, type KeyboardEvent } from 'react';
 import { LockKeyhole, ShieldCheck, FileUp, Eye, EyeOff } from 'lucide-react';
 import { Panel, Field } from './ui';
 export function VaultAccess({
@@ -17,6 +17,52 @@ export function VaultAccess({
     [backup, setBackup] = useState<File | null>(null),
     [formError, setFormError] = useState(''),
     [showPassword, setShowPassword] = useState(false);
+  // A vault unlock is not a website login. Keep input values out of React
+  // state, persistent browser storage, URL parameters and native form submits.
+  const passwordInput = useRef<HTMLInputElement>(null);
+  const confirmInput = useRef<HTMLInputElement>(null);
+  const submitting = useRef(false);
+  function clearPasswords() {
+    if (passwordInput.current) passwordInput.current.value = '';
+    if (confirmInput.current) confirmInput.current.value = '';
+    setShowPassword(false);
+  }
+  async function access() {
+    if (busy || submitting.current) return;
+    setFormError('');
+    const password = passwordInput.current?.value || '';
+    const confirm = confirmInput.current?.value || '';
+    if (!password || password.length > 1024 || (!exists && !restore && password.length < 12)) {
+      setFormError(
+        exists || restore
+          ? 'Enter your vault password.'
+          : 'Use a password with at least 12 characters.',
+      );
+      return;
+    }
+    if (!exists && !restore && password !== confirm) {
+      clearPasswords();
+      setFormError('Passwords do not match. Enter both passwords again.');
+      return;
+    }
+    if (restore && !backup) {
+      setFormError('Select an encrypted MoneyMania backup.');
+      return;
+    }
+    submitting.current = true;
+    clearPasswords();
+    try {
+      await onAccess(password, restore ? backup || undefined : undefined);
+    } finally {
+      submitting.current = false;
+    }
+  }
+  function onPasswordKey(e: KeyboardEvent<HTMLInputElement>) {
+    if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+      e.preventDefault();
+      void access();
+    }
+  }
   return (
     <div className="vault-access">
       <Panel
@@ -38,23 +84,11 @@ export function VaultAccess({
           <ShieldCheck size={22} />
           <span>On-device storage · encrypted at rest</span>
         </div>
-        <form
+        <div
+          className="vault-credentials"
           key={restore ? 'restore' : 'vault'}
-          onSubmit={async (e) => {
-            e.preventDefault();
-            setFormError('');
-            const data = new FormData(e.currentTarget),
-              password = String(data.get('password') || '');
-            if (!exists && !restore && password !== data.get('confirm')) {
-              setFormError('Passwords do not match.');
-              return;
-            }
-            if (restore && !backup) {
-              setFormError('Select an encrypted MoneyMania backup.');
-              return;
-            }
-            await onAccess(password, restore ? backup || undefined : undefined);
-          }}
+          role="group"
+          aria-label="Local vault access"
         >
           {restore && !exists && (
             <Field label="Encrypted backup file">
@@ -72,9 +106,12 @@ export function VaultAccess({
             <div className="password-wrap">
               <input
                 id="vault-password"
-                name="password"
+                ref={passwordInput}
                 type={showPassword ? 'text' : 'password'}
-                autoComplete={exists || restore ? 'current-password' : 'new-password'}
+                autoComplete="off"
+                autoCapitalize="none"
+                spellCheck={false}
+                onKeyDown={onPasswordKey}
                 minLength={exists || restore ? 1 : 12}
                 maxLength={1024}
                 required
@@ -96,9 +133,12 @@ export function VaultAccess({
           {!exists && !restore && (
             <Field label="Confirm password">
               <input
-                name="confirm"
+                ref={confirmInput}
                 type="password"
-                autoComplete="new-password"
+                autoComplete="off"
+                autoCapitalize="none"
+                spellCheck={false}
+                onKeyDown={onPasswordKey}
                 required
                 minLength={12}
                 maxLength={1024}
@@ -111,7 +151,7 @@ export function VaultAccess({
               {formError || error}
             </div>
           )}
-          <button className="primary" type="submit" disabled={busy}>
+          <button className="primary" type="button" disabled={busy} onClick={() => void access()}>
             <LockKeyhole size={17} />
             {busy
               ? 'Please wait…'
@@ -127,6 +167,7 @@ export function VaultAccess({
               type="button"
               disabled={busy}
               onClick={() => {
+                clearPasswords();
                 setRestore(!restore);
                 setFormError('');
                 setBackup(null);
@@ -143,10 +184,11 @@ export function VaultAccess({
             </button>
           )}
           <p className="footnote">
-            Keep your password and an encrypted backup somewhere safe. There is no password reset,
-            and clearing browser data can remove your vault.
+            MoneyMania never saves your vault password. If your browser offers to save it, choose
+            Never. Keep your password and encrypted backup somewhere safe; there is no password
+            reset.
           </p>
-        </form>
+        </div>
       </Panel>
     </div>
   );

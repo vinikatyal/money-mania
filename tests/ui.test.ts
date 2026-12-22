@@ -54,3 +54,17 @@ test('all sidebar destinations have unique stable routes and rendered pages', ()
   assert(!source.includes("['Positions', 'Open lots', 'Ledger events']"));
   assert(source.includes('onAdd={readOnly ? undefined : addBalance}'));
 });
+
+test('vault credentials cannot be submitted by a native form or stored by the app', () => {
+  const source = readFileSync(
+    new URL('../app/components/vault-access.tsx', import.meta.url),
+    'utf8',
+  );
+  assert.doesNotMatch(source, /<form\b|type="submit"|new FormData|name="password"|name="confirm"/);
+  assert.doesNotMatch(
+    source,
+    /autoComplete="(?:current-password|new-password)"|localStorage|sessionStorage|indexedDB|fetch\(/,
+  );
+  assert.equal((source.match(/autoComplete="off"/g) || []).length, 2);
+  assert.match(source, /clearPasswords\(\);\s+try\s*\{\s+await onAccess/);
+});

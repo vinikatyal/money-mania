@@ -2327,7 +2327,7 @@ footer {
   line-height: 1.5;
   margin-top: 8px;
 }
-.vault-access form {
+.vault-access .vault-credentials {
   display: grid;
   gap: 16px;
 }
@@ -2343,7 +2343,7 @@ footer {
   font-size: 13px;
 }
 .vault-access .primary,
-.vault-access form .secondary {
+.vault-access .vault-credentials .secondary {
   justify-content: center;
   min-height: 48px;
 }
