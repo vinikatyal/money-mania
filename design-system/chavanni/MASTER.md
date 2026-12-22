@@ -1,13 +1,13 @@
 # MoneyMania design system
 
-UI/UX Pro Max financial-dashboard guidance adapted to the user's reference, Customer.io's public Pluma product design language. The visual identity and layout are original to MoneyMania, not a replica of Customer.io's interface.
+Original portfolio workspace inspired by the balance-first hierarchy and rounded, soft-color surfaces of Design Sea's Mintday case study (https://designsea.agency/work/mintday). No third-party artwork, source code, screens or branding are reproduced.
 
-- **Typography:** native system sans-serif (-apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica, Arial); tabular numerals for money, percentages and quantities. No commercial Saans font files.
-- **Palette:** light ivory-gray canvas `#f7f8f5`, white cards, evergreen text `#183a37`, brand `#174c43`, soft green navigation `#f4f7f1`, subtle `#dbe4dc` borders. Positive and negative amounts also use signs and labels. Dark mode uses the corresponding forest surface tokens.
-- **Layout:** persistent navigation rail, compact top bar, account filters, prominent dark evergreen portfolio chart, three financial summary cards, holdings and allocation panels, consistent whitespace and card borders.
-- **Tables:** right-align numbers, use readable headers, horizontal scrolling at narrow widths, named statuses and clear empty states.
-- **Charts:** historical value chart with detailed values, keyboard navigation and equivalent tabular data; labelled proportional allocation bar.
-- **Forms:** visible labels, 44px inputs, accessible focus rings, useful error messages, explicit import preview and confirmation. Never infer a transaction from a balance-only statement.
-- **Responsive:** adapt multicolumn grids and navigation to narrow viewports; honor reduced motion.
+- **Typography:** Inter when locally available, then native system sans-serif. Tabular numerals for all financial values. Large portfolio balance (28–42px), medium figures (22–30px), 18px panel headings, readable 12–14px labels.
+- **Palette:** warm off-white canvas, deep forest-ink text, white work surfaces. Mint balance (#c8eba1), sky invested cost (#dceafb), peach unrealized P&L (#fce2d3), neutral realized gains (#efeadf). Signs and labels distinguish positive and negative amounts independently of color. Coordinated dark-mode tokens.
+- **Layout:** at desktop, four balance/summary cards above a two-column performance and asset-allocation area; holdings and data-health cards below. Adaptive 2-column and single-column layouts keep numbers readable on smaller screens. A white navigation rail and compact controls provide a quiet frame.
+- **Panel spacing:** 23px on desktop, 19px at medium widths and 17px on mobile; matched child gutters, rounded corners, and inner table scrolling.
+- **Vault:** a standalone access screen with a clear return-to-demo action, readable recovery warning, visible labels, password visibility control, and 50px fields. No dashboard navigation until unlocked. All financial data stays encrypted in the local browser.
+- **Forms and accessibility:** touch-friendly controls, visible keyboard focus, status feedback, readable error messages, explicit import preview and acknowledgement. Respect reduced motion. No external fonts or image requests.
+- **Charts:** actual recorded valuations, keyboard navigation and equivalent tabular data; allocation uses labelled proportional bars rather than color alone.
 
-The authoritative implementation is `app/globals.css` and shared components in `app/components/`.
+Shared base styles live in app/globals.css, design tokens and responsive redesign in app/moneymania-theme.css, and components in app/components.

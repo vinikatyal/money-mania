@@ -10,14 +10,14 @@ import {
 } from 'lucide-react';
 import { type Holding, type Entry, kindLabel, kinds, money, qty, pct } from '../../lib/model';
 export const palette = [
-  '#307d64',
-  '#69aeb9',
-  '#8c7bc4',
-  '#d39d4b',
-  '#82a96d',
-  '#628ba9',
-  '#ce8379',
-  '#a1b3a4',
+  '#497851',
+  '#6d9fd9',
+  '#b394ce',
+  '#dc9c67',
+  '#9aba66',
+  '#488d91',
+  '#d18f81',
+  '#a6a99c',
 ];
 export const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
 export const fmtMoney = (v: number | null, privacy: boolean, decimals = false) =>
@@ -367,9 +367,9 @@ export function ValueChart({
         nice = [1, 2, 2.5, 5, 10].find((v) => v * step >= target)! * step,
         max = Math.ceil(high / nice) * nice;
       const tickCount = Math.round(max / nice),
-        line = hero ? '#b3e7a9' : dark ? '#a7dba1' : '#258365',
-        label = hero ? '#c4dfca' : dark ? '#a7b6c9' : '#56657a',
-        grid = hero ? 'rgba(210,240,218,0.19)' : dark ? '#38435a' : '#e3e8f0';
+        line = hero ? '#b3e7a9' : dark ? '#bde99a' : '#458052',
+        label = hero ? '#c4dfca' : dark ? '#a9bbae' : '#596660',
+        grid = hero ? 'rgba(210,240,218,0.19)' : dark ? '#394b40' : '#e1e8df';
       ctx.font = '11px system-ui, sans-serif';
       ctx.textAlign = 'right';
       ctx.fillStyle = label;
@@ -391,7 +391,7 @@ export function ValueChart({
         y: top + plotH - (p.value / max) * plotH,
       }));
       const gradient = ctx.createLinearGradient(0, top, 0, height - bottom);
-      gradient.addColorStop(0, hero ? 'rgba(171,230,166,.28)' : 'rgba(44,139,100,.24)');
+      gradient.addColorStop(0, hero ? 'rgba(171,230,166,.28)' : 'rgba(155,202,119,.32)');
       gradient.addColorStop(1, 'rgba(171,230,166,0)');
       const [start, ...rest] = coords.current;
       ctx.beginPath();

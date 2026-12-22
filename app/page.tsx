@@ -315,6 +315,55 @@ export default function Home() {
       setVaultBusy(false);
     }
   }
+  if (vaultLocked) {
+    return (
+      <div className="vault-shell">
+        <header className="vault-topbar">
+          <div className="vault-brand">
+            <div className="brandmark">
+              <ChartNoAxesCombined size={23} strokeWidth={2.2} />
+            </div>
+            <span className="brand-name">
+              MoneyMania<span>.</span>
+            </span>
+          </div>
+          <div className="vault-top-actions">
+            <button
+              className="icon-button"
+              aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'}
+              title="Toggle appearance"
+              onClick={() => setDark(!dark)}
+            >
+              {dark ? <Sun size={19} /> : <Moon size={19} />}
+            </button>
+            <button
+              className="secondary vault-demo"
+              disabled={busy || vaultBusy || (loading && vaultKnown !== null)}
+              onClick={switchMode}
+            >
+              View demo <ArrowRight size={16} />
+            </button>
+          </div>
+        </header>
+        <main className="vault-main" id="main-content">
+          <div className="vault-stage">
+            {vaultKnown === null ? (
+              <div className="vault-loading" role="status">
+                <div className="spinner" /> Checking your device…
+              </div>
+            ) : (
+              <VaultAccess
+                exists={vaultKnown}
+                busy={vaultBusy}
+                error={vaultError}
+                onAccess={accessVault}
+              />
+            )}
+          </div>
+        </main>
+      </div>
+    );
+  }
   return (
     <div className="workspace">
       <a className="skip-link" href="#main-content">
@@ -405,8 +454,6 @@ export default function Home() {
             >
               <Menu size={22} />
             </button>
-            <span className="breadcrumb-root">Workspace</span>
-            <ChevronRight size={15} className="breadcrumb-root" />
             <b>{page}</b>
           </div>
           <div className="header-actions">
@@ -479,7 +526,7 @@ export default function Home() {
           )}
           <div className="page-heading">
             <div>
-              <h1>{page === 'Overview' ? 'Portfolio overview' : page}</h1>
+              <h1>{page === 'Overview' ? 'Your portfolio' : page}</h1>
               <p>{descriptions[page]}</p>
             </div>
             {!readOnly && (
@@ -558,14 +605,7 @@ export default function Home() {
               </button>
             </div>
           )}
-          {vaultLocked && vaultKnown !== null ? (
-            <VaultAccess
-              exists={vaultKnown}
-              busy={vaultBusy}
-              error={vaultError}
-              onAccess={accessVault}
-            />
-          ) : loading || (mode === 'real' && vaultKnown === null) ? (
+          {loading ? (
             <div className="loading">
               <div className="spinner" /> Loading ledger…
             </div>

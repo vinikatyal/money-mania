@@ -1,6 +1,14 @@
 'use client';
 import { useMemo, useState } from 'react';
-import { ArrowRight, ChevronRight, Info, Wallet, TrendingUp, ReceiptText, Eye } from 'lucide-react';
+import {
+  ArrowRight,
+  ChevronRight,
+  Info,
+  Wallet,
+  TrendingUp,
+  ReceiptText,
+  ChartNoAxesCombined,
+} from 'lucide-react';
 import { type Entry, type Quote, type Holding, kinds, kindLabel, today } from '../../lib/model';
 import { replay } from '../../lib/ledger';
 import {
@@ -88,6 +96,7 @@ export function Overview({
       icon: Wallet,
       note: `${holdings.length} open positions`,
       tone: 'normal',
+      color: 'sky',
     },
     {
       label: 'Unrealized P&L',
@@ -96,6 +105,7 @@ export function Overview({
       note: 'On priced holdings',
       tone: gain >= 0 ? 'positive' : 'negative',
       trend: true,
+      color: 'peach',
     },
     {
       label: 'Realized gains',
@@ -103,24 +113,58 @@ export function Overview({
       icon: ReceiptText,
       note: `FY ${fy}–${String(fy + 1).slice(2)} · ${gains.length} matched lots`,
       tone: realized >= 0 ? 'positive' : 'negative',
+      color: 'lavender',
     },
   ];
   return (
     <>
-      <div className="dashboard-hero-grid">
-        <section className="portfolio-hero" aria-labelledby="portfolio-value-heading">
-          <div className="hero-top">
-            <div className="hero-value">
-              <h2 id="portfolio-value-heading">
-                {missing.length ? 'Portfolio value · priced only' : 'Total portfolio value'}
-              </h2>
-              <strong>{fmtMoney(value, privacy)}</strong>
-              <div className="hero-return">
-                <Trend value={returns} privacy={privacy} />
-                <span>Unrealized return</span>
+      <div className="dashboard-summary">
+        <section className="balance-card" aria-labelledby="portfolio-value-heading">
+          <div className="balance-top">
+            <h2 id="portfolio-value-heading">
+              {missing.length ? 'Portfolio value · priced only' : 'Total portfolio value'}
+            </h2>
+            <div className="balance-icon">
+              <ChartNoAxesCombined size={24} strokeWidth={1.8} />
+            </div>
+          </div>
+          <strong className="balance-amount">{fmtMoney(value, privacy)}</strong>
+          <div className="balance-return">
+            <Trend value={returns} privacy={privacy} />
+            <span>Unrealized return</span>
+          </div>
+          <div className="balance-bottom">
+            <span>{holdings.length} open positions</span>
+            <button type="button" onClick={() => go('Holdings')} className="balance-link">
+              View holdings <ArrowRight size={16} />
+            </button>
+          </div>
+        </section>
+        {metrics.map((m) => (
+          <section className={'summary-card summary-' + m.color} key={m.label}>
+            <div className="summary-card-top">
+              <span>{m.label}</span>
+              <div className="summary-icon">
+                <m.icon size={22} strokeWidth={1.8} />
               </div>
             </div>
-            <div className="segments hero-period" aria-label="Valuation history period">
+            <div className="summary-body">
+              <strong className={m.tone}>{fmtMoney(m.value, privacy)}</strong>
+              <div className="summary-note">
+                {m.trend && <Trend value={returns} privacy={privacy} />}
+                <span>{m.note}</span>
+              </div>
+            </div>
+          </section>
+        ))}
+      </div>
+      <div className="dashboard-detail-grid">
+        <Panel
+          title="Portfolio performance"
+          description="Recorded market value over time"
+          className="performance-panel"
+          action={
+            <div className="segments chart-period" aria-label="Valuation history period">
               {['3M', '1Y', 'ALL'].map((p) => (
                 <button
                   key={p}
@@ -132,54 +176,18 @@ export function Overview({
                 </button>
               ))}
             </div>
-          </div>
-          <div className="hero-chart-title">
+          }
+        >
+          <div className="performance-caption">
             <span>
-              <i /> Portfolio value history
+              <i /> Portfolio value
             </span>
             <span>INR</span>
           </div>
-          <ValueChart points={value ? points : []} privacy={privacy} dark={dark} hero />
-          <div className="hero-foot">
+          <ValueChart points={value ? points : []} privacy={privacy} dark={dark} />
+          <p className="performance-note">
             <Info size={14} /> Recorded valuations only, not time-weighted returns.
-          </div>
-        </section>
-        <div className="summary-stack">
-          {metrics.map((m) => (
-            <div className="summary-card" key={m.label}>
-              <div className="summary-icon">
-                <m.icon size={20} strokeWidth={1.8} />
-              </div>
-              <div className="summary-body">
-                <span>{m.label}</span>
-                <strong className={m.tone}>{fmtMoney(m.value, privacy)}</strong>
-                <div className="summary-note">
-                  {m.trend && <Trend value={returns} privacy={privacy} />}
-                  <span>{m.note}</span>
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-      <div className="dashboard-detail-grid">
-        <Panel
-          title="Top holdings"
-          description="Largest investments by market value"
-          action={
-            <button className="text-button" onClick={() => go('Holdings')}>
-              View holdings <ChevronRight size={16} />
-            </button>
-          }
-        >
-          <HoldingTable
-            holdings={holdings.slice(0, 5)}
-            privacy={privacy}
-            name={name}
-            onSelect={select}
-            onAdd={add}
-            compact
-          />
+          </p>
         </Panel>
         <Panel
           title="Asset allocation"
@@ -228,6 +236,25 @@ export function Overview({
           )}
         </Panel>
       </div>
+      <Panel
+        title="Top holdings"
+        description="Largest investments by market value"
+        action={
+          <button className="text-button" onClick={() => go('Holdings')}>
+            View holdings <ChevronRight size={16} />
+          </button>
+        }
+        className="top-holdings-panel"
+      >
+        <HoldingTable
+          holdings={holdings.slice(0, 5)}
+          privacy={privacy}
+          name={name}
+          onSelect={select}
+          onAdd={add}
+          compact
+        />
+      </Panel>
       <Panel
         title="Portfolio data health"
         description="Coverage and ledger quality"

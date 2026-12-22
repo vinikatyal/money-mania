@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import { LockKeyhole, ShieldCheck, FileUp } from 'lucide-react';
+import { LockKeyhole, ShieldCheck, FileUp, Eye, EyeOff } from 'lucide-react';
 import { Panel, Field } from './ui';
 export function VaultAccess({
   exists,
@@ -15,10 +15,12 @@ export function VaultAccess({
 }) {
   const [restore, setRestore] = useState(false),
     [backup, setBackup] = useState<File | null>(null),
-    [formError, setFormError] = useState('');
+    [formError, setFormError] = useState(''),
+    [showPassword, setShowPassword] = useState(false);
   return (
     <div className="vault-access">
       <Panel
+        className="vault-card"
         title={
           exists
             ? 'Unlock your private vault'
@@ -37,6 +39,7 @@ export function VaultAccess({
           <span>On-device storage · encrypted at rest</span>
         </div>
         <form
+          key={restore ? 'restore' : 'vault'}
           onSubmit={async (e) => {
             e.preventDefault();
             setFormError('');
@@ -64,18 +67,32 @@ export function VaultAccess({
               />
             </Field>
           )}
-          <Field label="Vault password">
-            <input
-              name="password"
-              type="password"
-              autoComplete={exists || restore ? 'current-password' : 'new-password'}
-              minLength={exists || restore ? 1 : 12}
-              maxLength={1024}
-              required
-              disabled={busy}
-              placeholder={exists || restore ? 'Enter vault password' : 'At least 12 characters'}
-            />
-          </Field>
+          <div className="field">
+            <label htmlFor="vault-password">Vault password</label>
+            <div className="password-wrap">
+              <input
+                id="vault-password"
+                name="password"
+                type={showPassword ? 'text' : 'password'}
+                autoComplete={exists || restore ? 'current-password' : 'new-password'}
+                minLength={exists || restore ? 1 : 12}
+                maxLength={1024}
+                required
+                disabled={busy}
+                placeholder={exists || restore ? 'Enter vault password' : 'At least 12 characters'}
+              />
+              <button
+                className="password-toggle"
+                type="button"
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                aria-pressed={showPassword}
+                disabled={busy}
+                onClick={() => setShowPassword(!showPassword)}
+              >
+                {showPassword ? <EyeOff size={19} /> : <Eye size={19} />}
+              </button>
+            </div>
+          </div>
           {!exists && !restore && (
             <Field label="Confirm password">
               <input
@@ -113,6 +130,7 @@ export function VaultAccess({
                 setRestore(!restore);
                 setFormError('');
                 setBackup(null);
+                setShowPassword(false);
               }}
             >
               {restore ? (
