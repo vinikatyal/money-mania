@@ -34,6 +34,7 @@ import {
 } from 'lucide-react';
 import { type Snapshot, type Kind, type Mode, kinds, kindLabel, today } from '../lib/model';
 import { replay } from '../lib/ledger';
+import { isPrivacyShortcut } from '../lib/keyboard';
 import {
   createVault,
   unlockVault,
@@ -191,17 +192,10 @@ export default function Home() {
   }, [toast]);
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
-      if (
-        e.key.toLowerCase() === 'p' &&
-        !e.metaKey &&
-        !e.ctrlKey &&
-        !e.altKey &&
-        !(
-          e.target instanceof HTMLElement &&
-          ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)
-        )
-      )
-        setPrivacy((v) => !v);
+      const editing =
+        e.target instanceof HTMLElement &&
+        (e.target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName));
+      if (isPrivacyShortcut(e, editing)) setPrivacy((v) => !v);
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
