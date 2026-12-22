@@ -610,10 +610,9 @@ function parseNsdlPages(
           )
             source = preceding;
           preceding = undefined;
-          const folioCell = layout === 'folio'
-            ? source.cells.find(c => c.x + c.w / 2 >= numbersFrom)
-            : undefined;
-          const all = numbers(source).filter(c => c !== folioCell);
+          const folioCell =
+            layout === 'folio' ? source.cells.find((c) => c.x + c.w / 2 >= numbersFrom) : undefined;
+          const all = numbers(source).filter((c) => c !== folioCell);
           const count = { equity: 4, bond: 4, cdsl: 5, folio: 6 }[layout];
           if (all.length !== count)
             throw Error('NSDL holding columns could not be identified unambiguously.');
@@ -647,7 +646,8 @@ function parseNsdlPages(
           let holdingAccount = account;
           let kind = assetKind(isin, label);
           if (layout === 'folio') {
-            if (!folioCell || !/^\d+(?:[-/]\d+)*$/.test(folioCell.s)) throw Error('Unreadable mutual fund folio.');
+            if (!folioCell || !/^\d+(?:[-/]\d+)*$/.test(folioCell.s))
+              throw Error('Unreadable mutual fund folio.');
             holdingAccount = `Folio ${folioCell.s}`;
             [units, , , price, market] = vals;
             kind = 'mutual_fund';

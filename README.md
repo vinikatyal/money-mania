@@ -81,6 +81,7 @@ tests/                       Ledger, format, privacy and encryption tests
 - Manual transactions, FIFO open lots, realized gains and income
 - Manual dated quotes and valuation history
 - Detailed and summary mutual fund CAS PDF, including password-protected files
+- NSDL e-CAS PDF: NSDL/CDSL demat holdings, bonds, mutual fund folio balances and priced mutual fund transactions. Holdings without acquisition history are recorded for reconciliation.
 - Zerodha-style delivery tradebook CSV/XLSX, CDSL UDiFF CSV/DPC9, compatible text-based demat CAS, and universal Chavanni CSV
 - Statement preview, duplicate detection, import, reversal and reconciliation
 - Data-quality warnings, active CSV/JSON export and encrypted vault backup

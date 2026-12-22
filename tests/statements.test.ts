@@ -5,7 +5,12 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import * as XLSX from 'xlsx';
-import { parseCasLines, parseDelimited, classifyStatement } from '../lib/statements.ts';
+import {
+  parseCasLines,
+  parseDelimited,
+  classifyStatement,
+  type PdfTextRow,
+} from '../lib/statements.ts';
 import { parseStatementFile } from '../lib/statement-files.ts';
 import { database, addMember, snapshot, commitStatement, undoBatch } from '../lib/db.ts';
 import type { Snapshot } from '../lib/model.ts';
@@ -113,7 +118,7 @@ function rc4(key: Buffer, data: Buffer) {
     }),
   );
 }
-function pdf(lines: string[], password?: string) {
+function pdf(lines: string[] | PdfTextRow[], password?: string) {
   const id = Buffer.alloc(16, 7),
     p = Buffer.alloc(4);
   p.writeInt32LE(-4);
@@ -122,7 +127,14 @@ function pdf(lines: string[], password?: string) {
   const u = rc4(key, pad);
   let stream = Buffer.from(
     lines
-      .map((l, i) => `BT /F1 9 Tf 30 ${790 - i * 25} Td (${l.replace(/[\\()]/g, '\\$&')}) Tj ET`)
+      .map((l, i) =>
+        (typeof l === 'string' ? [{ x: 30, s: l }] : l.cells)
+          .map(
+            (c) =>
+              `BT /F1 ${typeof l === 'string' ? 9 : 6} Tf ${c.x} ${typeof l === 'string' ? 790 - i * 25 : l.y} Td (${c.s.replace(/[\\()]/g, '\\$&')}) Tj ET`,
+          )
+          .join('\n'),
+      )
       .join('\n'),
   );
   if (password)
@@ -196,5 +208,178 @@ test('statement batch atomically commits and undoes NAV and balance alongside tr
     db.close();
     rmSync(dir, { recursive: true, force: true });
     delete process.env.CHAVANNI_DATA_DIR;
+  }
+});
+
+test('modern NSDL e-CAS reads separate tables, centered bond ISIN, folio IDs and explicit trade prices', async () => {
+  const rows: PdfTextRow[] = [];
+  function add(...cells: [number, string][]) {
+    rows.push({
+      y: 810 - rows.length * 10,
+      cells: cells.map(([x, s]) => ({ x, s, w: s.length * 4 })),
+    });
+  }
+  add([20, 'NSDL Consolidated Account Statement']);
+  add([20, '01-Apr-2025 to 30-Apr-2025']);
+  add([20, 'DP ID: IN000001 Client ID: 00000001']);
+  add(
+    [20, 'ISIN'],
+    [100, 'Company Name'],
+    [230, 'Face Value'],
+    [310, 'No. of'],
+    [400, 'Market'],
+    [500, 'Value in'],
+  );
+  add([310, 'Shares'], [400, 'Price in']);
+  add(
+    [20, 'INE000A01010'],
+    [100, 'Example Ltd'],
+    [250, '10.00'],
+    [330, '5'],
+    [410, '100.00'],
+    [520, '500.00'],
+  );
+  add([20, 'Sub Total']);
+  add([20, 'DP ID: IN000002 Client ID: 00000002']);
+  add(
+    [20, 'ISIN'],
+    [85, 'Company Name Coupon Rate/'],
+    [230, 'Maturity'],
+    [293, 'No. of'],
+    [355, 'Face Value'],
+    [425, 'Market Price'],
+    [520, 'Value in'],
+  );
+  add(
+    [85, 'Sovereign Gold Bond'],
+    [225, '01-Jan-2030'],
+    [305, '10'],
+    [380, '1000.00'],
+    [460, '2500.00'],
+    [520, '25000.00'],
+  );
+  add([20, 'IN0000000001']);
+  add([20, 'Sub Total']);
+  add([20, 'DP ID: 00000003 Client ID: 00000004']);
+  add(
+    [20, 'ISIN'],
+    [80, 'SECURITY'],
+    [213, 'Current Bal.'],
+    [287, 'Safekeep Bal.'],
+    [374, 'Pledged Bal.'],
+    [434, 'Market Price'],
+    [532, 'Value'],
+  );
+  add([224, 'Free Bal.'], [286, 'Locked In Bal.'], [363, 'Earmarked Bal.']);
+  add(
+    [20, 'INF000A01010'],
+    [80, 'Example ETF'],
+    [234, '10.000'],
+    [320, '0.000'],
+    [400, '2.000'],
+    [455, '100.00'],
+    [530, '1000.00'],
+  );
+  add([80, 'Continuation'], [235, '8.000'], [320, '0.000'], [400, '0.000']);
+  add(
+    [20, 'INE000A01011'],
+    [80, 'Malformed stock'],
+    [234, '10.000'],
+    [320, '0.000'],
+    [400, '0.000'],
+    [455, '100.00'],
+    [530, '500.00'],
+  );
+  add([20, 'Sub Total']);
+  add(
+    [20, 'ISIN'],
+    [82, 'ISIN Description'],
+    [163, 'Folio No.'],
+    [234, 'No. of'],
+    [294, 'Average'],
+    [355, 'Total Cost'],
+    [413, 'Current NAV'],
+    [470, 'Current Value'],
+    [539, 'Unrealised'],
+  );
+  add(
+    [20, 'INF000A01011'],
+    [82, 'Example Fund'],
+    [163, '00012345/9'],
+    [230, '20.000'],
+    [298, '10.0000'],
+    [357, '200.00'],
+    [425, '12.0000'],
+    [479, '240.00'],
+    [538, '40.00'],
+  );
+  add([20, 'Mutual Funds Transaction Statement for the Period from 01-Apr-2025 to 30-Apr-2025']);
+  add(
+    [20, 'Date'],
+    [78, 'Transaction Details'],
+    [242, 'Amount'],
+    [302, 'Stamp Duty'],
+    [412, 'NAV'],
+    [491, 'Price'],
+    [555, 'Units'],
+  );
+  add([20, 'Example Fund ISIN: INF000A01011'], [480, 'Folio No - 00012345/9']);
+  add([78, 'Opening Balance'], [550, '15.000']);
+  add(
+    [20, '10-Apr-2025'],
+    [78, 'SIP Purchase'],
+    [245, '50.00'],
+    [335, '0.01'],
+    [401, '10.0000'],
+    [482, '10.0000'],
+    [550, '5.000'],
+  );
+  add([78, 'Closing Balance'], [550, '20.000']);
+  add([20, 'DEMAT ACCOUNT']);
+  add([20, '15-Apr-2025'], [100, 'Unrelated account information']);
+
+  // Run both structured-row parser and actual password-protected PDF extraction.
+  const fromLines = parseCasLines(
+    rows.map((r) => r.cells.map((c) => c.s).join(' ')),
+    state,
+    opt,
+    [rows],
+  );
+  const fromPdf = await parseStatementFile(pdf(rows, 'secret'), 'nsdl.pdf', 'secret', state, opt);
+  for (const statement of [fromLines, fromPdf]) {
+    assert.equal(statement.format, 'NSDL e-CAS');
+    assert.equal(
+      statement.rows.length,
+      6,
+      JSON.stringify(statement.rows.map((r) => [r.label, r.error, r.draft?.type])),
+    );
+    assert.equal(statement.rows.filter((r) => r.status === 'skipped').length, 1);
+    const holdings = statement.rows.flatMap((r) => (r.balance ? [r.balance] : []));
+    assert.deepEqual(
+      holdings.map((b) => [b.kind, b.units, b.account]),
+      [
+        ['equity', 5, 'Demat IN00000100000001'],
+        ['sgb', 10, 'Demat IN00000200000002'],
+        ['etf', 10, 'Demat 0000000300000004'],
+        ['mutual_fund', 20, 'Folio 00012345/9'],
+      ],
+    );
+    assert(holdings.every((b) => b.date === '2025-04-30'));
+    const trade = statement.rows.find((r) => r.draft)?.draft;
+    assert.equal(trade?.quantity, 5);
+    assert.equal(trade?.amount, 50);
+    assert.equal(trade?.fees, 0.01);
+    assert.equal(trade?.account, 'Folio 00012345/9');
+    assert.equal(trade?.type, 'BUY');
+    const saved: Snapshot = {
+      ...state,
+      entries: [{ ...trade!, id: 'trade', batch: null }],
+      balances: holdings.map((b, i) => ({ ...b, id: String(i) })),
+      quotes: statement.rows.flatMap((r) => (r.quote ? [r.quote] : [])),
+    };
+    assert.equal(
+      classifyStatement(statement, saved).rows.filter((r) => r.status === 'new').length,
+      0,
+    );
   }
 });
