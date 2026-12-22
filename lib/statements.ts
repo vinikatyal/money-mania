@@ -468,13 +468,14 @@ function parseNsdlPages(
 
   for (const page of pages) {
     let preceding: PdfTextRow | undefined;
-    for (const line of page) {
+    for (const [lineIndex, line] of page.entries()) {
       row++;
       const s = text(line);
       const dp = s.match(/DP\s*ID\s*:?\s*(IN\d{6}|\d{8})\s*Client\s*ID\s*:?\s*(\d{8})\b/i);
       if (dp) {
         account = `Demat ${dp[1].toUpperCase()}${dp[2]}`;
         layout = null;
+        scheme = null;
         continue;
       }
       const header = /^ISIN\b/i.test(s);
@@ -510,11 +511,12 @@ function parseNsdlPages(
       ) {
         layout = 'trade';
       } else if (
-        /^(?:Sub[ -]?Total|Grand Total|Total Holdings|Mutual Funds Transaction Statement|Your Account$|About NSDL)/i.test(
+        /^(?:Sub[ -]?Total|Grand Total|Total Holdings|Demat Account\b|Mutual Fund Folios\b|Mutual Funds Transaction Statement|Your Account$|About NSDL)/i.test(
           s,
         )
       ) {
         layout = null;
+        scheme = null;
         continue;
       } else {
         if (!layout) continue;
@@ -533,8 +535,14 @@ function parseNsdlPages(
             };
             continue;
           }
-          const txDate = s.match(new RegExp(`^(${DATE.source})\s+`))?.[1];
-          if (!txDate || !scheme) continue;
+          const txDate = s.match(new RegExp(`^(${DATE.source})\\s+`))?.[1];
+          if (!txDate) continue;
+          if (!scheme) {
+            rows.push(
+              status(row, 'Missing NSDL mutual fund transaction folio or ISIN.', 'skipped'),
+            );
+            continue;
+          }
           try {
             const values = numbers(line);
             if (values.length !== 5)
@@ -602,19 +610,46 @@ function parseNsdlPages(
           )
             source = preceding;
           preceding = undefined;
-          const all = numbers(source);
-          const count = { equity: 4, bond: 4, cdsl: 5, folio: 7 }[layout];
+          const folioCell = layout === 'folio'
+            ? source.cells.find(c => c.x + c.w / 2 >= numbersFrom)
+            : undefined;
+          const all = numbers(source).filter(c => c !== folioCell);
+          const count = { equity: 4, bond: 4, cdsl: 5, folio: 6 }[layout];
           if (all.length !== count)
             throw Error('NSDL holding columns could not be identified unambiguously.');
           const vals = all.map((c) => numeric(c.s));
-          const label = nameFrom(source) || isin;
+          // Descriptions wrap inside their own column. Read only contiguous
+          // description cells, and never another security or subtotal.
+          const continuation = page.slice(lineIndex + 1, lineIndex + 6);
+          const names = [nameFrom(source)];
+          for (const next of continuation) {
+            const str = text(next);
+            if (
+              ISIN.test(str) ||
+              /^(?:ISIN|Sub[ -]?Total|Grand Total|Total|DP ID|Demat Account|Mutual Fund)/i.test(str)
+            )
+              break;
+            const name = next.cells
+              .filter(
+                (c) =>
+                  c.x >= (layout === 'bond' ? 80 : 75) &&
+                  c.x + c.w / 2 < numbersFrom &&
+                  !N.test(c.s) &&
+                  !DATE.test(c.s),
+              )
+              .map((c) => c.s)
+              .join(' ');
+            if (!name) break;
+            names.push(name);
+          }
+          const label = names.filter(Boolean).join(' ').slice(0, 200) || isin;
           let units: number, price: number, market: number;
           let holdingAccount = account;
           let kind = assetKind(isin, label);
           if (layout === 'folio') {
-            if (!/^\d+(?:[-/]\d+)*$/.test(all[0].s)) throw Error('Unreadable mutual fund folio.');
-            holdingAccount = `Folio ${all[0].s}`;
-            [, units, , , price, market] = vals;
+            if (!folioCell || !/^\d+(?:[-/]\d+)*$/.test(folioCell.s)) throw Error('Unreadable mutual fund folio.');
+            holdingAccount = `Folio ${folioCell.s}`;
+            [units, , , price, market] = vals;
             kind = 'mutual_fund';
           } else if (layout === 'equity') {
             [, units, price, market] = vals;
