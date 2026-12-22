@@ -3,3 +3,6 @@ node_modules/
 data/
 package-lock.json
 next-env.d.ts
+
+.next-dev/
+.next-prod/

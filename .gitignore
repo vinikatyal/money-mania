@@ -5,3 +5,7 @@ data/
 !.env.example
 *.tsbuildinfo
 .DS_Store
+
+.next-dev/
+.next-prod/
+next-env.d.ts

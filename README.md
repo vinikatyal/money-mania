@@ -22,6 +22,8 @@ npm run format     # Format source code
 npm run format:check
 ```
 
+Development and production artifacts are isolated: `npm run dev` writes to `.next-dev/`, while `npm run build` and `npm start` use `.next-prod/`. Do not run two development servers in the same checkout, or rebuild `.next-prod/` while a production server is serving from it. If you encounter missing webpack chunks or cache files, stop the affected server, remove only its generated build directory, and restart it. The SQLite `data/` directory is independent and must not be removed when clearing build artifacts.
+
 Both launch scripts bind to `127.0.0.1`; do not expose the service to a network without adding authentication and HTTPS. Node's native `node:sqlite` is used, with no Python or external database dependency.
 
 ## Project structure
