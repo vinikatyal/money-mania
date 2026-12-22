@@ -19,7 +19,10 @@ import {
   Menu,
   X,
   Database,
-  Landmark,
+  ChartNoAxesCombined,
+  LockKeyhole,
+  Users,
+  Layers3,
   ArrowRight,
   Clock3,
   CheckCircle2,
@@ -60,11 +63,11 @@ const navigation = [
   },
 ];
 const descriptions: Record<string, string> = {
-  Overview: 'Monitor your family’s investments, performance and net holdings.',
+  Overview: 'Track your household’s investments and portfolio value.',
   Holdings: 'Review your positions, acquisition lots and transactions.',
   Allocation: 'Understand where your portfolio value is concentrated.',
   'Data quality': 'Review missing valuations and incomplete transaction history.',
-  Imports: 'Preview and commit Chavanni-compatible transaction CSVs.',
+  Imports: 'Import CAS PDFs, broker tradebooks and depository statements.',
   Reconcile: 'Compare recorded holdings with statement balances.',
   'Tax & income': 'Review realized FIFO gains and recorded income by financial year.',
   Settings: 'Manage family members and local portfolio data.',
@@ -225,16 +228,19 @@ export default function Home() {
   }
   return (
     <div className="workspace">
+      <a className="skip-link" href="#main-content">
+        Skip to content
+      </a>
       <aside className={'sidebar ' + (navOpen ? 'sidebar-open' : '')}>
         <div className="brand">
           <div className="brandmark">
-            <Landmark size={23} strokeWidth={2.2} />
+            <ChartNoAxesCombined size={24} strokeWidth={2.2} />
           </div>
           <div>
             <span className="brand-name">
-              chavanni<span>.</span>
+              MoneyMania<span>.</span>
             </span>
-            <small>PORTFOLIO WORKBENCH</small>
+            <small>Portfolio tracker</small>
           </div>
           <button
             className="icon-button close-nav"
@@ -244,7 +250,7 @@ export default function Home() {
             <X size={18} />
           </button>
         </div>
-        <nav>
+        <nav aria-label="Main navigation">
           {navigation.map((group) => (
             <div className="nav-group" key={group.section}>
               <div className="nav-caption">{group.section}</div>
@@ -267,15 +273,15 @@ export default function Home() {
         </nav>
         <div className="sidebar-bottom">
           <div className="db-status">
-            <span className="green-dot" />
+            <LockKeyhole size={19} className="db-lock" />
             <div>
               <b>Local database</b>
               <small>SQLite · on this device</small>
             </div>
-            <Database size={17} />
+            <span className="green-dot" />
           </div>
           <div className="version">
-            Chavanni Next <span>v0.1.0</span>
+            MoneyMania <span>v0.1.0</span>
           </div>
         </div>
       </aside>
@@ -286,7 +292,7 @@ export default function Home() {
           onClick={() => setNavOpen(false)}
         />
       )}
-      <main>
+      <main id="main-content">
         <header className="topbar">
           <div className="breadcrumb">
             <button
@@ -328,9 +334,19 @@ export default function Home() {
               {privacy ? <EyeOff size={19} /> : <Eye size={19} />}
             </button>
             <div className="header-divider" />
-            <button className="workspace-button" disabled={busy || loading} onClick={switchMode}>
+            <button
+              className="workspace-button"
+              aria-label={mode === 'sample' ? 'Sample workspace' : 'Real workspace'}
+              disabled={busy || loading}
+              onClick={switchMode}
+            >
               <span className={mode === 'sample' ? 'amber-dot' : 'green-dot'} />
-              <span>{mode === 'sample' ? 'Sample workspace' : 'Real workspace'}</span>
+              <span className="workspace-label">
+                {mode === 'sample' ? 'Sample workspace' : 'Real workspace'}
+              </span>
+              <span className="workspace-label-compact" aria-hidden="true">
+                {mode === 'sample' ? 'Sample' : 'Real'}
+              </span>
               <ChevronDown size={15} />
             </button>
           </div>
@@ -339,8 +355,8 @@ export default function Home() {
           {mode === 'sample' && (
             <div className="sample-banner">
               <span>
-                <AlertCircle size={17} /> Sample portfolio · fictional data only. Your real data
-                remains separate.
+                <AlertCircle size={17} /> Sample workspace — fictional holdings. Your real portfolio
+                is separate.
               </span>
               <button disabled={busy || loading} onClick={switchMode}>
                 Switch to real portfolio <ArrowRight size={16} />
@@ -360,7 +376,9 @@ export default function Home() {
             <div className="scopebar">
               <div className="scopes">
                 <label>
-                  <span>Scope</span>
+                  <span>
+                    <Users size={15} /> Family
+                  </span>
                   <select
                     aria-label="Family scope"
                     value={member}
@@ -378,7 +396,9 @@ export default function Home() {
                   </select>
                 </label>
                 <label>
-                  <span>Asset class</span>
+                  <span>
+                    <Layers3 size={15} /> Asset class
+                  </span>
                   <select
                     aria-label="Asset class"
                     value={bucket}
@@ -643,7 +663,7 @@ export default function Home() {
           )}
         </div>
         <footer>
-          <span>Chavanni Next · Local-first portfolio workbench</span>
+          <span>MoneyMania · Local-first portfolio workbench</span>
           <span>
             {mode === 'sample' ? 'Sample data' : 'Real ledger'} · {state.members.length} member
             {state.members.length === 1 ? '' : 's'}

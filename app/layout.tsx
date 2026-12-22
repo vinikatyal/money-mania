@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import './globals.css';
 export const metadata: Metadata = {
-  title: 'Chavanni — Portfolio workbench',
+  title: 'MoneyMania — Portfolio workbench',
   description: 'Local-first household portfolio and ledger',
 };
 export default function RootLayout({ children }: { children: React.ReactNode }) {

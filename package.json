@@ -1,5 +1,5 @@
 {
-  "name": "chavanni-next",
+  "name": "moneymania",
   "version": "0.1.0",
   "private": true,
   "scripts": {
@@ -15,17 +15,20 @@
     "node": ">=22.13"
   },
   "dependencies": {
+    "@napi-rs/canvas": "^0.1.80",
+    "lucide-react": "0.468.0",
     "next": "15.5.12",
+    "pdfjs-dist": "^5.4.296",
     "react": "19.2.4",
     "react-dom": "19.2.4",
-    "lucide-react": "0.468.0"
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
   },
   "devDependencies": {
-    "typescript": "5.9.3",
     "@types/node": "22.19.15",
     "@types/react": "19.2.14",
     "@types/react-dom": "19.2.3",
-    "prettier": "3.9.10"
+    "prettier": "3.9.10",
+    "typescript": "5.9.3"
   },
   "type": "module"
 }

@@ -7,11 +7,14 @@ import {
   addMember,
   upsertQuote,
   commitCsv,
+  commitStatement,
   undoBatch,
   addBalance,
 } from '../../../lib/db';
 import { validateDraft } from '../../../lib/ledger';
 import { previewCsv } from '../../../lib/csv';
+import { classifyStatement } from '../../../lib/statements';
+import { parseStatementFile, MAX_STATEMENT_BYTES } from '../../../lib/statement-files';
 import type { Mode } from '../../../lib/model';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -37,7 +40,7 @@ export async function POST(req: NextRequest) {
     if (!req.headers.get('content-type')?.includes('application/json'))
       return json({ error: 'Expected JSON.' }, 415);
     const raw = await req.text();
-    if (raw.length > 2_100_000) return json({ error: 'Request too large.' }, 413);
+    if (raw.length > 11_000_000) return json({ error: 'Request too large.' }, 413);
     const body = JSON.parse(raw),
       db = database(mode(req));
     switch (body.action) {
@@ -67,6 +70,31 @@ export async function POST(req: NextRequest) {
       case 'import':
         commitCsv(db, String(body.csv), String(body.member), String(body.filename));
         break;
+      case 'previewStatement':
+      case 'importStatement': {
+        if (
+          typeof body.file !== 'string' ||
+          body.file.length > Math.ceil(MAX_STATEMENT_BYTES / 3) * 4 ||
+          !/^[A-Za-z0-9+/]+={0,2}$/.test(body.file)
+        )
+          throw Error('Invalid statement file.');
+        const filename = String(body.filename || '');
+        const statement = await parseStatementFile(
+          Buffer.from(body.file, 'base64'),
+          filename,
+          typeof body.password === 'string' ? body.password.slice(0, 256) : '',
+          snapshot(db),
+          {
+            member: String(body.member),
+            account: typeof body.account === 'string' ? body.account : undefined,
+          },
+        );
+        if (statement.rows.length > 5000) throw Error('Maximum 5,000 statement rows per import.');
+        if (body.action === 'previewStatement')
+          return json(classifyStatement(statement, snapshot(db)));
+        commitStatement(db, statement, filename, body.acknowledgeSkipped === true);
+        break;
+      }
       case 'undo':
         undoBatch(db, String(body.id));
         break;

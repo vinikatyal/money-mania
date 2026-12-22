@@ -1,4 +1,4 @@
-# Chavanni Next
+# MoneyMania
 
 A local-first portfolio workbench inspired by the open-source [Chavanni](https://github.com/shantanugoel/chavanni) project. This is a new, deliberately scoped Next.js/TypeScript implementation, not a drop-in replacement for the original Python application's database or full feature set.
 
@@ -57,17 +57,19 @@ The `CHAVANNI_DATA_DIR` environment variable can override the database directory
 - Household and per-member/asset-class portfolio views
 - Manual transactions, FIFO open lots, realized gains, and income
 - Manual dated quotes and valuation history (not a calculated investment return)
-- Universal Chavanni CSV preview, duplicate detection, transactional import and undo
+- Detailed and summary mutual fund CAS PDF, including password-protected files
+- Zerodha-style delivery tradebook CSV and XLSX, CDSL UDiFF CSV / DPC9, compatible text-based demat CAS, and universal Chavanni CSV
+- Statement previews, duplicate detection, transactional import and undo
 - Manual statement balance reconciliation
 - Data-quality warnings and scoped CSV/JSON export
 - Local privacy masking, appearance controls, and separate sample/real data
 
 ## Current limitations and migration
 
-This initial port does **not** support opening the original Python SQLite schema, password-protected CAS PDFs, broker XLSX or depository statement parsers, automatic market-price sync, corporate actions, NPS-specific rules, fund look-through, XIRR/TWR, detailed Indian tax classifications or Schedule 112A, passkeys, encrypted backup/restore, or MCP. Realized gains are matched ledger figures, not filing-ready tax advice. Currency and unit calculations use JavaScript numbers with two-decimal money rounding; verify before relying on them for accounting or tax filings.
+This initial port does **not** support opening the original Python SQLite schema, automatic market-price sync, corporate actions, NPS-specific rules, fund look-through, XIRR/TWR, detailed Indian tax classifications or Schedule 112A, passkeys, encrypted backup/restore, or MCP. Realized gains are matched ledger figures, not filing-ready tax advice. Currency and unit calculations use JavaScript numbers with two-decimal money rounding; verify before relying on them for accounting or tax filings.
 
-To migrate transactions, export compatible universal CSV from the original app, create members with matching PANs, then import and review the results. Verify asset types, acquisition lots and balances before relying on the real portfolio. Quotes and reconciliation balances are separate manual entries.
+To migrate transactions, export compatible universal CSV from the original app, create members with matching PANs, then import and review the results. Verify asset types, acquisition lots and balances before relying on the real portfolio. Statements can import reported NAVs and reconciliation balances; manual entries are also supported. Summary/demat holdings do not create opening lots. Import complete transaction history for portfolio values and gains. Unrecognized/scanned PDF layouts, derivative tradebooks, corporate actions, and unpriced depository transfers require manual review; full original parser parity is not claimed. PDF passwords are used only for the current request and never persisted.
 
 ## Credit
 
-Inspired by Shantanu Goel's MIT-licensed [Chavanni](https://github.com/shantanugoel/chavanni). See `LICENSE`.
+Inspired by Shantanu Goel's MIT-licensed [Chavanni](https://github.com/shantanugoel/chavanni). The original code is MIT licensed; see the upstream repository for its license.

@@ -23,6 +23,7 @@ import {
 } from '../../lib/model';
 import { replay } from '../../lib/ledger';
 import { csvString } from '../../lib/csv';
+import type { Statement } from '../../lib/statements';
 import {
   Panel,
   Empty,
@@ -38,7 +39,7 @@ import {
 export type RequestAction = (body: Record<string, unknown>, success?: string) => Promise<any>;
 export function exportLedger(state: Snapshot, entries = state.entries) {
   download(
-    'chavanni-ledger.csv',
+    'moneymania-ledger.csv',
     csvString([
       [
         'account',
@@ -84,55 +85,97 @@ export function Imports({
   busy: boolean;
   onMember: () => void;
 }) {
-  const [file, setFile] = useState<{ name: string; csv: string } | null>(null),
+  const [file, setFile] = useState<{ name: string; data: string } | null>(null),
     [person, setPerson] = useState(state.members[0]?.id || ''),
-    [preview, setPreview] = useState<
-      { row: number; status: string; draft: Draft | null; error: string }[]
-    >([]),
-    [fileError, setFileError] = useState('');
+    [statement, setStatement] = useState<Statement | null>(null),
+    [fileError, setFileError] = useState(''),
+    [password, setPassword] = useState(''),
+    [account, setAccount] = useState(''),
+    [ack, setAck] = useState(false),
+    [reading, setReading] = useState(false);
+  const preview = statement?.rows || [];
   const effective = person || state.members[0]?.id || '';
   const counts = {
     new: preview.filter((p) => p.status === 'new').length,
     duplicate: preview.filter((p) => p.status === 'duplicate').length,
     invalid: preview.filter((p) => p.status === 'invalid').length,
+    skipped: preview.filter((p) => p.status === 'skipped').length,
   };
-  async function loadFile(e: ChangeEvent<HTMLInputElement>) {
-    const item = e.target.files?.[0];
+  function resetPreview() {
+    setStatement(null);
+    setAck(false);
+  }
+  async function load(item: File | undefined) {
     if (!item) return;
     setFileError('');
-    setPreview([]);
+    resetPreview();
     setFile(null);
-    if (item.size > 2_000_000) {
-      setFileError('File is larger than 2 MB.');
+    setPassword('');
+    setReading(true);
+    if (item.size > 8_000_000 || !/\.(pdf|xlsx|csv|txt|dpc9)$/i.test(item.name)) {
+      setFileError('Choose a PDF, XLSX, CSV, TXT or DPC9 file up to 8 MB.');
+      setReading(false);
       return;
     }
     try {
-      setFile({ name: item.name, csv: await item.text() });
+      const bytes = new Uint8Array(await item.arrayBuffer());
+      let binary = '';
+      for (let i = 0; i < bytes.length; i += 16384)
+        binary += String.fromCharCode(...bytes.subarray(i, i + 16384));
+      setFile({ name: item.name, data: btoa(binary) });
     } catch {
       setFileError('Could not read this file.');
+    } finally {
+      setReading(false);
     }
   }
+  async function loadFile(e: ChangeEvent<HTMLInputElement>) {
+    const item = e.target.files?.[0];
+    e.target.value = '';
+    await load(item);
+  }
+  const body = (action: string) => ({
+    action,
+    file: file!.data,
+    filename: file!.name,
+    member: effective,
+    password,
+    account,
+    acknowledgeSkipped: ack,
+  });
   return (
     <>
       <Panel
         title="Import transactions"
-        description="Universal Chavanni CSV · preview before writing to the ledger"
+        description="CAS PDFs, broker tradebooks and depository statements · preview before committing"
       >
-        <div className="upload-zone">
+        <div
+          className="upload-zone"
+          onDragOver={(e) => e.preventDefault()}
+          onDrop={(e) => {
+            e.preventDefault();
+            if (!busy && !reading) void load(e.dataTransfer.files[0]);
+          }}
+        >
           <div className="upload-icon">
             <FileUp size={30} />
           </div>
-          <strong>{file?.name || 'Drop in your transaction file'}</strong>
-          <span>Choose a CSV file, up to 2 MB. Preview all rows before committing.</span>
+          <strong>{reading ? 'Reading statement…' : file?.name || 'Drop in your statement'}</strong>
+          <span>PDF, XLSX, CSV, TXT or DPC9 · up to 8 MB</span>
           <label className="secondary upload-label">
-            Select CSV file
-            <input type="file" accept=".csv,text/csv" onChange={loadFile} />
+            Select statement
+            <input
+              type="file"
+              accept=".pdf,.xlsx,.csv,.txt,.dpc9"
+              onChange={loadFile}
+              disabled={busy || reading}
+            />
           </label>
           <button
             className="text-button"
             onClick={() =>
               download(
-                'chavanni-template.csv',
+                'moneymania-template.csv',
                 'account,pan,kind,isin,ticker,name,event_type,trade_date,quantity,price,amount,fees\nZerodha,,equity,,HDFCBANK,HDFC Bank,BUY,2025-01-01,10,1500,15000,0\n',
               )
             }
@@ -145,9 +188,10 @@ export function Imports({
           <Field label="Default family member">
             <select
               value={effective}
+              disabled={busy}
               onChange={(e) => {
                 setPerson(e.target.value);
-                setPreview([]);
+                resetPreview();
               }}
             >
               <option value="">Select member</option>
@@ -158,6 +202,32 @@ export function Imports({
               ))}
             </select>
           </Field>
+          {file?.name.toLowerCase().endsWith('.pdf') && (
+            <Field label="PDF password (if protected)">
+              <input
+                type="password"
+                autoComplete="off"
+                value={password}
+                onChange={(e) => {
+                  setPassword(e.target.value);
+                  resetPreview();
+                }}
+                placeholder="Statement password"
+                disabled={busy}
+              />
+            </Field>
+          )}
+          <Field label="Account override (single account only)">
+            <input
+              value={account}
+              placeholder="Use detected account"
+              onChange={(e) => {
+                setAccount(e.target.value);
+                resetPreview();
+              }}
+              disabled={busy}
+            />
+          </Field>
           {!state.members.length && (
             <button className="secondary" onClick={onMember}>
               <Plus size={15} /> Add member
@@ -165,13 +235,14 @@ export function Imports({
           )}
           <button
             className="primary"
-            disabled={!file || !effective || busy}
+            disabled={!file || !effective || busy || reading}
             onClick={async () => {
               try {
-                const d = await request({ action: 'preview', csv: file!.csv, member: effective });
-                setPreview(d.preview);
+                const d = await request(body('previewStatement'));
+                setStatement(d);
+                setAck(false);
               } catch {
-                setPreview([]);
+                resetPreview();
               }
             }}
           >
@@ -180,6 +251,14 @@ export function Imports({
         </div>
         {preview.length > 0 && (
           <>
+            <div className="statement-result">
+              <strong>{statement?.format}</strong>
+              {statement?.warnings.map((w) => (
+                <p key={w} className="muted">
+                  {w}
+                </p>
+              ))}
+            </div>
             <div className="preview-stats">
               <Status text={`${counts.new} new`} tone="good" />
               <Status text={`${counts.duplicate} duplicates`} />
@@ -187,6 +266,7 @@ export function Imports({
                 text={`${counts.invalid} invalid`}
                 tone={counts.invalid ? 'warn' : 'neutral'}
               />
+              {!!counts.skipped && <Status text={`${counts.skipped} skipped`} tone="warn" />}
             </div>
             <div className="table-scroll preview-table">
               <table>
@@ -195,13 +275,13 @@ export function Imports({
                     <th>Row</th>
                     <th>Status</th>
                     <th>Holding</th>
-                    <th className="num">Amount</th>
+                    <th className="num">Amount / units</th>
                     <th>Details</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {preview.map((p) => (
-                    <tr key={p.row}>
+                  {preview.map((p, index) => (
+                    <tr key={index}>
                       <td>{p.row}</td>
                       <td>
                         <Status
@@ -209,36 +289,66 @@ export function Imports({
                           tone={
                             p.status === 'new'
                               ? 'good'
-                              : p.status === 'invalid'
+                              : p.status === 'invalid' || p.status === 'skipped'
                                 ? 'warn'
                                 : 'neutral'
                           }
                         />
                       </td>
-                      <td>{p.draft?.name || '—'}</td>
-                      <td className="num">{fmtMoney(p.draft?.amount ?? null, privacy)}</td>
-                      <td>{p.error || p.draft?.type}</td>
+                      <td>
+                        {p.draft?.name || p.label || '—'}
+                        {(p.draft || p.balance) && (
+                          <small>
+                            {
+                              state.members.find((m) => m.id === (p.draft || p.balance)?.member)
+                                ?.name
+                            }{' '}
+                            · {(p.draft || p.balance)?.account}
+                          </small>
+                        )}
+                      </td>
+                      <td className="num">
+                        {p.balance
+                          ? `${privacy ? '••••' : fmtQty(p.balance.units, false)} units`
+                          : fmtMoney(p.draft?.amount ?? null, privacy)}
+                      </td>
+                      <td>
+                        {p.error || p.draft?.type}
+                        {(p.draft || p.balance) && (
+                          <small>
+                            {(p.draft || p.balance)?.date}
+                            {p.draft && ` · ${fmtQty(p.draft.quantity, privacy)} units`}
+                          </small>
+                        )}
+                        {p.quote && (
+                          <small>Reported price {fmtMoney(p.quote.price, privacy)}</small>
+                        )}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
+            {!!counts.skipped && (
+              <label className="statement-ack">
+                <input type="checkbox" checked={ack} onChange={(e) => setAck(e.target.checked)} /> I
+                understand the skipped rows will not be added to the ledger.
+              </label>
+            )}
             <div className="panel-actions">
               <button
                 className="primary"
-                disabled={busy || !!counts.invalid || !counts.new}
+                disabled={busy || !!counts.invalid || !counts.new || (!!counts.skipped && !ack)}
                 onClick={async () => {
                   try {
-                    await request(
-                      { action: 'import', csv: file!.csv, member: effective, filename: file!.name },
-                      'Transactions imported',
-                    );
+                    await request(body('importStatement'), 'Statement imported');
                     setFile(null);
-                    setPreview([]);
+                    setPassword('');
+                    resetPreview();
                   } catch {}
                 }}
               >
-                Commit {counts.new} new transactions
+                Commit {counts.new} new rows
               </button>
             </div>
           </>
@@ -246,7 +356,7 @@ export function Imports({
       </Panel>
       <Panel
         title="Import history"
-        description="Undo a batch while retaining original ledger entries."
+        description="Undo an import batch while retaining the ledger audit trail."
       >
         {state.batches.length ? (
           <div className="table-scroll">
@@ -303,8 +413,9 @@ export function Imports({
         )}
       </Panel>
       <div className="notice">
-        <Info size={17} /> This version supports universal CSV only. Password-protected CAS PDFs,
-        broker XLSX and depository formats are not yet ported.
+        <Info size={17} /> Supported: detailed and summary mutual fund CAS, supported text-based
+        demat CAS, Zerodha CSV/XLSX, CDSL UDiFF and DPC9, and universal CSV. Passwords are used only
+        to open the selected PDF and are not saved. Holdings-only files do not create purchases.
       </div>
     </>
   );
@@ -589,7 +700,7 @@ export function SettingsPage({
             className="secondary"
             onClick={() =>
               download(
-                `chavanni-${mode}-snapshot.json`,
+                `moneymania-${mode}-snapshot.json`,
                 JSON.stringify(state, null, 2),
                 'application/json',
               )

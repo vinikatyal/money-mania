@@ -18,6 +18,7 @@ import {
 } from './model.ts';
 import { validateDraft } from './ledger.ts';
 import { previewCsv } from './csv.ts';
+import { classifyStatement, type Statement } from './statements.ts';
 const cache = globalThis as typeof globalThis & { chavanniDbs?: Map<string, DatabaseSync> };
 const schema = `PRAGMA journal_mode=WAL;PRAGMA foreign_keys=ON;PRAGMA busy_timeout=5000;
 CREATE TABLE IF NOT EXISTS members(id TEXT PRIMARY KEY,name TEXT NOT NULL,pan TEXT NOT NULL UNIQUE);
@@ -26,6 +27,8 @@ CREATE TABLE IF NOT EXISTS entries(id TEXT PRIMARY KEY,member TEXT NOT NULL REFE
 CREATE TABLE IF NOT EXISTS reversals(id TEXT PRIMARY KEY,entry TEXT NOT NULL UNIQUE REFERENCES entries(id),created TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS quotes(symbol TEXT NOT NULL,kind TEXT NOT NULL,date TEXT NOT NULL,price REAL NOT NULL,PRIMARY KEY(symbol,kind,date));
 CREATE TABLE IF NOT EXISTS balances(id TEXT PRIMARY KEY,member TEXT NOT NULL REFERENCES members(id),account TEXT NOT NULL,symbol TEXT NOT NULL,kind TEXT NOT NULL,date TEXT NOT NULL,units REAL NOT NULL);
+CREATE TABLE IF NOT EXISTS batch_balances(batch TEXT NOT NULL REFERENCES batches(id),balance TEXT NOT NULL UNIQUE REFERENCES balances(id),PRIMARY KEY(batch,balance));
+CREATE TABLE IF NOT EXISTS batch_quotes(batch TEXT NOT NULL REFERENCES batches(id),symbol TEXT NOT NULL,kind TEXT NOT NULL,date TEXT NOT NULL,price REAL NOT NULL,PRIMARY KEY(batch,symbol,kind,date));
 CREATE TABLE IF NOT EXISTS metadata(key TEXT PRIMARY KEY,value TEXT NOT NULL);
 CREATE TRIGGER IF NOT EXISTS entries_no_update BEFORE UPDATE ON entries BEGIN SELECT RAISE(ABORT,'Ledger events are immutable'); END;
 CREATE TRIGGER IF NOT EXISTS entries_no_delete BEFORE DELETE ON entries BEGIN SELECT RAISE(ABORT,'Ledger events are immutable'); END;
@@ -66,9 +69,21 @@ export function snapshot(db: DatabaseSync): Snapshot {
         'SELECT entries.* FROM entries LEFT JOIN reversals ON reversals.entry=entries.id WHERE reversals.id IS NULL ORDER BY date DESC,entries.id',
       )
       .all() as unknown as Entry[],
-    quotes: db.prepare('SELECT * FROM quotes ORDER BY date').all() as unknown as Quote[],
+    quotes: db
+      .prepare(
+        `SELECT symbol,kind,date,price FROM (
+      SELECT symbol,kind,date,price,ROW_NUMBER() OVER(PARTITION BY symbol,kind,date ORDER BY priority DESC,created DESC,batch_id DESC) AS rn FROM (
+        SELECT symbol,kind,date,price,1 AS priority,'' AS created,'' AS batch_id FROM quotes
+        UNION ALL SELECT q.symbol,q.kind,q.date,q.price,0,b.created,b.id FROM batch_quotes q JOIN batches b ON b.id=q.batch WHERE b.undone=0
+      )) WHERE rn=1 ORDER BY date`,
+      )
+      .all() as unknown as Quote[],
     batches: db.prepare('SELECT * FROM batches ORDER BY created DESC').all() as unknown as Batch[],
-    balances: db.prepare('SELECT * FROM balances ORDER BY date DESC').all() as unknown as Balance[],
+    balances: db
+      .prepare(
+        `SELECT balances.* FROM balances LEFT JOIN batch_balances bb ON bb.balance=balances.id LEFT JOIN batches b ON b.id=bb.batch WHERE b.id IS NULL OR b.undone=0 ORDER BY date DESC`,
+      )
+      .all() as unknown as Balance[],
   };
 }
 export function insert(db: DatabaseSync, d: Draft, batch: string | null = null, id = randomUUID()) {
@@ -142,6 +157,49 @@ export function commitCsv(db: DatabaseSync, text: string, member: string, filena
     return fresh.length;
   });
 }
+export function commitStatement(
+  db: DatabaseSync,
+  statement: Statement,
+  filename: string,
+  acknowledgeSkipped = false,
+) {
+  return tx(db, () => {
+    const classified = classifyStatement(statement, snapshot(db));
+    if (classified.rows.some((r) => r.status === 'invalid'))
+      throw Error('Resolve invalid rows before importing.');
+    if (classified.rows.some((r) => r.status === 'skipped') && !acknowledgeSkipped)
+      throw Error('Acknowledge the skipped rows before importing.');
+    const fresh = classified.rows.filter(
+      (r) => r.status === 'new' && (r.draft || r.balance || r.quote),
+    );
+    if (!fresh.length) throw Error('No new transactions or balances.');
+    const id = randomUUID();
+    db.prepare('INSERT INTO batches VALUES(?,?,?,?,0)').run(
+      id,
+      filename.slice(0, 200),
+      new Date().toISOString(),
+      fresh.length,
+    );
+    for (const item of fresh) {
+      if (item.draft) insert(db, item.draft, id);
+      if (item.balance) {
+        const balance = addBalance(db, item.balance);
+        db.prepare('INSERT INTO batch_balances VALUES(?,?)').run(id, balance);
+      }
+      if (item.quote) {
+        const q = item.quote;
+        db.prepare('INSERT INTO batch_quotes VALUES(?,?,?,?,?)').run(
+          id,
+          q.symbol,
+          q.kind,
+          q.date,
+          q.price,
+        );
+      }
+    }
+    return fresh.length;
+  });
+}
 export function undoBatch(db: DatabaseSync, id: string) {
   tx(db, () => {
     if (!db.prepare('SELECT id FROM batches WHERE id=?').get(id)) throw Error('Import not found.');
@@ -162,8 +220,9 @@ export function addBalance(db: DatabaseSync, b: Omit<Balance, 'id'>) {
     b.units < 0
   )
     throw Error('Enter a valid account, asset, date and units.');
+  const id = randomUUID();
   db.prepare('INSERT INTO balances VALUES(?,?,?,?,?,?,?)').run(
-    randomUUID(),
+    id,
     b.member,
     b.account.trim(),
     b.symbol.trim().toUpperCase(),
@@ -171,6 +230,7 @@ export function addBalance(db: DatabaseSync, b: Omit<Balance, 'id'>) {
     b.date,
     b.units,
   );
+  return id;
 }
 function seed(db: DatabaseSync) {
   tx(db, () => {

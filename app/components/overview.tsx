@@ -1,18 +1,16 @@
 'use client';
 import { useMemo, useState } from 'react';
-import { ArrowRight, ChevronRight, Clock3, Info } from 'lucide-react';
+import { ArrowRight, ChevronRight, Info, Wallet, TrendingUp, ReceiptText, Eye } from 'lucide-react';
 import { type Entry, type Quote, type Holding, kinds, kindLabel, today } from '../../lib/model';
 import { replay } from '../../lib/ledger';
 import {
   Panel,
-  Metric,
   Health,
   Empty,
   Trend,
   HoldingTable,
   ValueChart,
   fmtMoney,
-  fmtPct,
   palette,
   sum,
 } from './ui';
@@ -59,14 +57,6 @@ export function Overview({
     }))
     .filter((x) => x.value > 0)
     .sort((a, b) => b.value - a.value);
-  let progress = 0;
-  const gradient = alloc
-    .map((a) => {
-      const start = progress;
-      progress += (a.value / value) * 100;
-      return `${a.color} ${start}% ${progress}%`;
-    })
-    .join(',');
   const points = useMemo(() => {
     const date = new Date();
     if (period === '3M') date.setMonth(date.getMonth() - 3);
@@ -91,120 +81,94 @@ export function Overview({
   const stale = holdings.filter(
     (h) => h.priceDate && Date.parse(today()) - Date.parse(h.priceDate) > 7 * 86400000,
   );
+  const metrics = [
+    {
+      label: 'Invested cost',
+      value: cost,
+      icon: Wallet,
+      note: `${holdings.length} open positions`,
+      tone: 'normal',
+    },
+    {
+      label: 'Unrealized P&L',
+      value: gain,
+      icon: TrendingUp,
+      note: 'On priced holdings',
+      tone: gain >= 0 ? 'positive' : 'negative',
+      trend: true,
+    },
+    {
+      label: 'Realized gains',
+      value: realized,
+      icon: ReceiptText,
+      note: `FY ${fy}–${String(fy + 1).slice(2)} · ${gains.length} matched lots`,
+      tone: realized >= 0 ? 'positive' : 'negative',
+    },
+  ];
   return (
     <>
-      <div className="metrics">
-        <Metric
-          hero
-          label={missing.length ? 'Portfolio value · priced only' : 'Portfolio value'}
-          value={fmtMoney(value, privacy)}
-          note={
-            <>
-              <Trend value={returns} privacy={privacy} />
-              <span>unrealized return</span>
-            </>
-          }
-        />
-        <Metric
-          label="Invested cost"
-          value={fmtMoney(cost, privacy)}
-          note={
-            <>
-              <span className="muted-dot" />
-              {holdings.length} open positions
-            </>
-          }
-        />
-        <Metric
-          label="Unrealized P&L"
-          value={fmtMoney(gain, privacy)}
-          tone={gain >= 0 ? 'positive' : 'negative'}
-          note={
-            <>
-              <Trend value={returns} privacy={privacy} />
-              <span>on priced holdings</span>
-            </>
-          }
-        />
-        <Metric
-          label={`Realized gains · FY ${fy}–${String(fy + 1).slice(2)}`}
-          value={fmtMoney(realized, privacy)}
-          tone={realized >= 0 ? 'positive' : 'negative'}
-          note={<>{gains.length} matched sale lots</>}
-        />
-      </div>
-      <div className="overview-grid">
-        <Panel
-          title="Portfolio value history"
-          description="Historical valuations in INR"
-          action={
-            <div className="segments">
+      <div className="dashboard-hero-grid">
+        <section className="portfolio-hero" aria-labelledby="portfolio-value-heading">
+          <div className="hero-top">
+            <div className="hero-value">
+              <h2 id="portfolio-value-heading">
+                {missing.length ? 'Portfolio value · priced only' : 'Total portfolio value'}
+              </h2>
+              <strong>{fmtMoney(value, privacy)}</strong>
+              <div className="hero-return">
+                <Trend value={returns} privacy={privacy} />
+                <span>Unrealized return</span>
+              </div>
+            </div>
+            <div className="segments hero-period" aria-label="Valuation history period">
               {['3M', '1Y', 'ALL'].map((p) => (
                 <button
                   key={p}
                   className={period === p ? 'selected' : ''}
+                  aria-pressed={period === p}
                   onClick={() => setPeriod(p)}
                 >
-                  {p === 'ALL' ? 'All' : p}
+                  {p === 'ALL' ? 'All time' : p}
                 </button>
               ))}
             </div>
-          }
-        >
-          <div className="chart-heading">
-            <strong>{fmtMoney(value, privacy)}</strong>
-            <span className="chart-label">
-              <span className="green-dot" /> Marked portfolio value
+          </div>
+          <div className="hero-chart-title">
+            <span>
+              <i /> Portfolio value history
             </span>
+            <span>INR</span>
           </div>
-          <ValueChart points={value ? points : []} privacy={privacy} dark={dark} />
-          <div className="footnote">
-            <Info size={13} /> Includes recorded prices only. This is a value history, not a
-            time-weighted return.
+          <ValueChart points={value ? points : []} privacy={privacy} dark={dark} hero />
+          <div className="hero-foot">
+            <Info size={14} /> Recorded valuations only, not time-weighted returns.
           </div>
-        </Panel>
-        <Panel
-          title="Asset allocation"
-          description="By market value"
-          action={
-            <button className="text-button" onClick={() => go('Allocation')}>
-              Details <ChevronRight size={15} />
-            </button>
-          }
-        >
-          {alloc.length ? (
-            <>
-              <div className="donut-area">
-                <div className="donut" style={{ background: `conic-gradient(${gradient})` }}>
-                  <div className="donut-hole">
-                    <span>Total value</span>
-                    <b>{fmtMoney(value, privacy)}</b>
-                    <small>{alloc.length} asset classes</small>
-                  </div>
+        </section>
+        <div className="summary-stack">
+          {metrics.map((m) => (
+            <div className="summary-card" key={m.label}>
+              <div className="summary-icon">
+                <m.icon size={20} strokeWidth={1.8} />
+              </div>
+              <div className="summary-body">
+                <span>{m.label}</span>
+                <strong className={m.tone}>{fmtMoney(m.value, privacy)}</strong>
+                <div className="summary-note">
+                  {m.trend && <Trend value={returns} privacy={privacy} />}
+                  <span>{m.note}</span>
                 </div>
               </div>
-              <div className="legend">
-                {alloc.map((a) => (
-                  <div key={a.kind}>
-                    <span className="legend-dot" style={{ background: a.color }} />
-                    <span>{a.label}</span>
-                    <b>{privacy ? '•••' : ((a.value / value) * 100).toFixed(1) + '%'}</b>
-                  </div>
-                ))}
-              </div>
-            </>
-          ) : (
-            <Empty text="No priced assets yet." />
-          )}
-        </Panel>
+            </div>
+          ))}
+        </div>
       </div>
-      <div className="lower-grid">
+      <div className="dashboard-detail-grid">
         <Panel
           title="Top holdings"
-          description="Largest by market value"
+          description="Largest investments by market value"
           action={
             <button className="text-button" onClick={() => go('Holdings')}>
-              All holdings <ChevronRight size={16} />
+              View holdings <ChevronRight size={16} />
             </button>
           }
         >
@@ -218,20 +182,71 @@ export function Overview({
           />
         </Panel>
         <Panel
-          title="Data health"
-          description="Coverage and ledger quality"
-          className="health-panel"
+          title="Asset allocation"
+          description="Breakdown of priced portfolio"
+          action={
+            <button className="text-button" onClick={() => go('Allocation')}>
+              Details <ChevronRight size={16} />
+            </button>
+          }
+          className="allocation-panel"
         >
+          {alloc.length ? (
+            <>
+              <div className="allocation-summary">
+                <div>
+                  <b>{alloc.length}</b>
+                  <span>asset classes</span>
+                </div>
+                <strong>{fmtMoney(value, privacy)}</strong>
+              </div>
+              <div
+                className="allocation-strip"
+                role="img"
+                aria-label="Proportional asset allocation. Values are listed below."
+              >
+                {alloc.map((a) => (
+                  <div
+                    key={a.kind}
+                    style={{ flexBasis: `${(a.value / value) * 100}%`, background: a.color }}
+                  />
+                ))}
+              </div>
+              <div className="allocation-legend">
+                {alloc.map((a) => (
+                  <div key={a.kind}>
+                    <span className="legend-dot" style={{ background: a.color }} />
+                    <span>{a.label}</span>
+                    <strong>{fmtMoney(a.value, privacy)}</strong>
+                    <b>{privacy ? '•••' : ((a.value / value) * 100).toFixed(1) + '%'}</b>
+                  </div>
+                ))}
+              </div>
+            </>
+          ) : (
+            <Empty text="No priced assets yet." />
+          )}
+        </Panel>
+      </div>
+      <Panel
+        title="Portfolio data health"
+        description="Coverage and ledger quality"
+        action={
+          <button className="text-button" onClick={() => go('Data quality')}>
+            Review issues <ArrowRight size={16} />
+          </button>
+        }
+        className="health-panel"
+      >
+        <div className="health-grid">
           <Health
             good={!missing.length}
             title={
-              missing.length
-                ? `${missing.length} holding${missing.length === 1 ? '' : 's'} without prices`
-                : 'All holdings priced'
+              missing.length ? `${missing.length} holdings without prices` : 'All holdings priced'
             }
             description={
               missing.length
-                ? 'Add prices to include these holdings in valuations.'
+                ? 'Add valuations to include them in your portfolio.'
                 : 'Every open position has a recorded price or balance.'
             }
           />
@@ -251,14 +266,12 @@ export function Overview({
             }
             description="Recorded price freshness"
           />
-          <button className="secondary full" onClick={() => go('Data quality')}>
-            Review data quality <ArrowRight size={16} />
-          </button>
-        </Panel>
-      </div>
+        </div>
+      </Panel>
     </>
   );
 }
+
 export function Allocation({ holdings, privacy }: { holdings: Holding[]; privacy: boolean }) {
   const value = sum(holdings.map((h) => h.value ?? 0));
   const rows = kinds
