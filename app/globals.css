@@ -870,6 +870,8 @@ main {
   align-items: start;
 }
 .panel {
+  --panel-padding: 20px;
+  padding: var(--panel-padding);
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
@@ -878,7 +880,7 @@ main {
   overflow: hidden;
 }
 .panel-header {
-  padding: 20px 20px 17px;
+  padding: 0 0 17px;
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
@@ -1740,8 +1742,11 @@ footer {
     grid-template-columns: minmax(0, 1.5fr) minmax(230px, 1fr);
     gap: 13px;
   }
+  .panel {
+    --panel-padding: 16px;
+  }
   .panel-header {
-    padding: 17px 15px 15px;
+    padding: 0 0 15px;
   }
   .dashboard-detail-grid .asset-button b,
   .dashboard-detail-grid .asset-button small {
@@ -2041,7 +2046,7 @@ footer {
     gap: 5px;
   }
   .panel-header {
-    padding: 16px 14px 13px;
+    padding: 0 0 13px;
     gap: 7px;
   }
   .panel h2 {
@@ -2241,30 +2246,151 @@ footer {
   }
 }
 
+/* Shared panel gutters: children should not add a second horizontal inset. */
+.panel > .panel-header,
+.panel > .footnote,
+.panel > .allocation-summary,
+.panel > .allocation-legend,
+.panel > .allocation-list,
+.panel > .table-toolbar,
+.panel > .inline-form,
+.panel > .preview-stats,
+.panel > .panel-actions,
+.panel > .setting-row,
+.panel > .health,
+.panel > .member-list > div {
+  padding-inline: 0;
+}
+.panel > .allocation-strip,
+.panel > .upload-zone {
+  margin-inline: 0;
+}
+.panel > .health-grid {
+  min-width: 0;
+}
+.panel > .health-grid .health {
+  min-width: 0;
+}
+.panel > .health-grid .health:first-child {
+  padding-left: 0;
+}
+.panel > .health-grid .health:last-child {
+  padding-right: 0;
+}
+.panel > .preview-stats {
+  flex-wrap: wrap;
+}
+.panel > .panel-actions:last-child,
+.panel > .inline-form:last-child,
+.panel > .allocation-list:last-child,
+.panel > .allocation-legend:last-child,
+.panel > .footnote:last-child,
+.panel > .setting-row:last-child,
+.panel > .member-list > div:last-child {
+  padding-bottom: 0;
+}
+.panel-header > div {
+  min-width: 0;
+}
+.panel-header > button {
+  flex-shrink: 0;
+}
+.upload-zone > strong {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.panel > .error {
+  margin-top: 12px;
+  overflow-wrap: anywhere;
+}
+
 /* Local encrypted vault access */
 .vault-access {
+  width: 100%;
   max-width: 480px;
   margin: 28px auto;
+}
+.vault-access .panel {
+  --panel-padding: 28px;
+  border-radius: 14px;
+}
+.vault-access .panel-header {
+  padding: 0 0 20px;
+}
+.vault-access .panel-header h2 {
+  font-size: 22px;
+  line-height: 1.25;
+  letter-spacing: -0.5px;
+}
+.vault-access .panel-header p {
+  font-size: 14px;
+  line-height: 1.5;
+  margin-top: 8px;
 }
 .vault-access form {
   display: grid;
   gap: 16px;
 }
-.vault-access .primary {
+.vault-access .field input {
+  min-width: 0;
+  height: 48px;
+  font-size: 16px;
+}
+.vault-access .field input[type='file'] {
+  height: auto;
+  min-height: 48px;
+  padding: 10px;
+  font-size: 13px;
+}
+.vault-access .primary,
+.vault-access form .secondary {
   justify-content: center;
+  min-height: 48px;
 }
 .vault-access .footnote {
-  margin: 0;
-  line-height: 1.5;
+  margin: 6px 0 0;
+  padding: 18px 0 0;
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+  line-height: 1.6;
 }
-
 .vault-shield {
   display: flex;
   gap: 10px;
   align-items: center;
-  color: var(--muted);
-  margin: 16px 0;
+  color: var(--brand);
+  padding: 12px;
+  background: var(--surface2);
+  border-radius: 8px;
+  margin: 0 0 20px;
+  font-size: 13px;
 }
-.vault-access form .secondary {
-  justify-content: center;
+@media (max-width: 760px) {
+  .panel > .health-grid .health {
+    padding-inline: 0;
+  }
+}
+@media (max-width: 520px) {
+  .panel {
+    --panel-padding: 16px;
+  }
+  .panel-header {
+    flex-wrap: wrap;
+  }
+  .panel > .setting-row {
+    gap: 10px;
+  }
+  .panel > .setting-row > div {
+    min-width: 0;
+    flex: 1;
+  }
+  .panel > .setting-row > .secondary {
+    margin-left: 33px;
+  }
+  .vault-access {
+    margin: 12px auto;
+  }
+  .vault-access .panel {
+    --panel-padding: 24px;
+  }
 }
