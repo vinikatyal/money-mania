@@ -478,6 +478,13 @@ function parseNsdlPages(
         scheme = null;
         continue;
       }
+      // Numbered end-of-statement section titles may contain a prefix.
+      // Ignore the repeated navigation bar (several separate text cells).
+      if (line.cells.length === 1 && /\b(?:Your Account|Demat Account)\b/i.test(s)) {
+        layout = null;
+        scheme = null;
+        continue;
+      }
       const header = /^ISIN\b/i.test(s);
       if (header && /Folio No\.?/i.test(s) && /Current NAV/i.test(s) && /Current Value/i.test(s)) {
         layout = 'folio';
