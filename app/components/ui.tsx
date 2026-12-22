@@ -144,7 +144,7 @@ export function HoldingTable({
   name: (id: string) => string;
   onSelect: (key: string) => void;
   compact?: boolean;
-  onAdd: () => void;
+  onAdd?: () => void;
 }) {
   return (
     <div className="table-scroll">
@@ -226,9 +226,11 @@ export function HoldingTable({
         <Empty
           text="No holdings match this selection."
           action={
-            <button className="secondary" onClick={onAdd}>
-              Add transaction
-            </button>
+            onAdd ? (
+              <button className="secondary" onClick={onAdd}>
+                Add transaction
+              </button>
+            ) : undefined
           }
         />
       )}

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import {
   database,
+  hostedDemo,
   snapshot,
   insert,
   reverse,
@@ -27,13 +28,24 @@ const json = (data: unknown, status = 200) =>
   NextResponse.json(data, { status, headers: { 'Cache-Control': 'no-store' } });
 export function GET(req: NextRequest) {
   try {
-    return json(snapshot(database(mode(req))));
+    const selectedMode = mode(req);
+    if (hostedDemo() && selectedMode !== 'sample')
+      return json({ error: 'Real portfolios are unavailable in the hosted demo.' }, 403);
+    return json(snapshot(database(selectedMode)));
   } catch (e) {
     return json({ error: (e as Error).message }, 400);
   }
 }
 export async function POST(req: NextRequest) {
   try {
+    if (hostedDemo())
+      return json(
+        {
+          error:
+            'The hosted demo is read-only. Run MoneyMania locally to manage your own portfolio.',
+        },
+        403,
+      );
     const origin = req.headers.get('origin');
     if (origin && new URL(origin).host !== req.headers.get('host'))
       return json({ error: 'Cross-origin writes are disabled.' }, 403);

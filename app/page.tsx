@@ -72,6 +72,7 @@ const descriptions: Record<string, string> = {
   'Tax & income': 'Review realized FIFO gains and recorded income by financial year.',
   Settings: 'Manage family members and local portfolio data.',
 };
+const hostedDemo = process.env.NEXT_PUBLIC_MONEYMANIA_HOSTED_DEMO === '1';
 const initial: Snapshot = { members: [], entries: [], quotes: [], balances: [], batches: [] };
 export default function Home() {
   const [mode, setMode] = useState<Mode>('sample'),
@@ -93,7 +94,7 @@ export default function Home() {
     [search, setSearch] = useState(''),
     [refresh, setRefresh] = useState(0);
   useEffect(() => {
-    setMode(localStorage.getItem('chavanni-mode') === 'real' ? 'real' : 'sample');
+    setMode(!hostedDemo && localStorage.getItem('chavanni-mode') === 'real' ? 'real' : 'sample');
     setDark(localStorage.getItem('chavanni-theme') === 'dark');
     setReady(true);
   }, []);
@@ -184,6 +185,7 @@ export default function Home() {
       .includes(search.toLowerCase()),
   );
   async function request(body: Record<string, unknown>, success?: string) {
+    if (hostedDemo) throw Error('The hosted demo is read-only.');
     setBusy(true);
     setError('');
     try {
@@ -205,6 +207,7 @@ export default function Home() {
     }
   }
   function go(next: string) {
+    if (hostedDemo && ['Imports', 'Reconcile', 'Settings'].includes(next)) return;
     setPage(next);
     setSearch('');
     setNavOpen(false);
@@ -212,6 +215,7 @@ export default function Home() {
     setError('');
   }
   function add() {
+    if (hostedDemo) return;
     setError('');
     setSelected(null);
     setForm(state.members.length ? 'entry' : 'member');
@@ -221,7 +225,7 @@ export default function Home() {
     setForm(state.members.length ? 'balance' : 'member');
   }
   function switchMode() {
-    if (busy || loading) return;
+    if (hostedDemo || busy || loading) return;
     setMode(mode === 'sample' ? 'real' : 'sample');
     setToast('');
     go('Overview');
@@ -251,32 +255,40 @@ export default function Home() {
           </button>
         </div>
         <nav aria-label="Main navigation">
-          {navigation.map((group) => (
-            <div className="nav-group" key={group.section}>
-              <div className="nav-caption">{group.section}</div>
-              {group.items.map((n) => (
-                <button
-                  key={n.name}
-                  className={'nav-item ' + (page === n.name ? 'active' : '')}
-                  onClick={() => go(n.name)}
-                  aria-current={page === n.name ? 'page' : undefined}
-                >
-                  <n.icon size={19} strokeWidth={1.8} />
-                  <span>{n.name}</span>
-                  {n.name === 'Data quality' && allQuality > 0 && (
-                    <span className="nav-count">{allQuality}</span>
-                  )}
-                </button>
-              ))}
-            </div>
-          ))}
+          {navigation
+            .map((group) => ({
+              ...group,
+              items: group.items.filter(
+                (n) => !hostedDemo || !['Imports', 'Reconcile', 'Settings'].includes(n.name),
+              ),
+            }))
+            .filter((group) => group.items.length)
+            .map((group) => (
+              <div className="nav-group" key={group.section}>
+                <div className="nav-caption">{group.section}</div>
+                {group.items.map((n) => (
+                  <button
+                    key={n.name}
+                    className={'nav-item ' + (page === n.name ? 'active' : '')}
+                    onClick={() => go(n.name)}
+                    aria-current={page === n.name ? 'page' : undefined}
+                  >
+                    <n.icon size={19} strokeWidth={1.8} />
+                    <span>{n.name}</span>
+                    {n.name === 'Data quality' && allQuality > 0 && (
+                      <span className="nav-count">{allQuality}</span>
+                    )}
+                  </button>
+                ))}
+              </div>
+            ))}
         </nav>
         <div className="sidebar-bottom">
           <div className="db-status">
             <LockKeyhole size={19} className="db-lock" />
             <div>
-              <b>Local database</b>
-              <small>SQLite · on this device</small>
+              <b>{hostedDemo ? 'Hosted demo' : 'Local database'}</b>
+              <small>{hostedDemo ? 'Fictional sample data' : 'SQLite · on this device'}</small>
             </div>
             <span className="green-dot" />
           </div>
@@ -337,7 +349,7 @@ export default function Home() {
             <button
               className="workspace-button"
               aria-label={mode === 'sample' ? 'Sample workspace' : 'Real workspace'}
-              disabled={busy || loading}
+              disabled={hostedDemo || busy || loading}
               onClick={switchMode}
             >
               <span className={mode === 'sample' ? 'amber-dot' : 'green-dot'} />
@@ -355,12 +367,16 @@ export default function Home() {
           {mode === 'sample' && (
             <div className="sample-banner">
               <span>
-                <AlertCircle size={17} /> Sample workspace — fictional holdings. Your real portfolio
-                is separate.
+                <AlertCircle size={17} />{' '}
+                {hostedDemo
+                  ? 'Read-only hosted demo — fictional holdings only. Real portfolio management is available in the local app.'
+                  : 'Sample workspace — fictional holdings. Your real portfolio is separate.'}
               </span>
-              <button disabled={busy || loading} onClick={switchMode}>
-                Switch to real portfolio <ArrowRight size={16} />
-              </button>
+              {!hostedDemo && (
+                <button disabled={busy || loading} onClick={switchMode}>
+                  Switch to real portfolio <ArrowRight size={16} />
+                </button>
+              )}
             </div>
           )}
           <div className="page-heading">
@@ -368,9 +384,11 @@ export default function Home() {
               <h1>{page === 'Overview' ? 'Portfolio overview' : page}</h1>
               <p>{descriptions[page]}</p>
             </div>
-            <button className="primary add-button" disabled={loading || busy} onClick={add}>
-              <Plus size={19} /> Add transaction
-            </button>
+            {!hostedDemo && (
+              <button className="primary add-button" disabled={loading || busy} onClick={add}>
+                <Plus size={19} /> Add transaction
+              </button>
+            )}
           </div>
           {!['Imports', 'Settings'].includes(page) && (
             <div className="scopebar">
@@ -457,7 +475,7 @@ export default function Home() {
                   name={name}
                   go={go}
                   select={setSelected}
-                  add={add}
+                  add={hostedDemo ? undefined : add}
                 />
               )}
               {page === 'Holdings' && (
@@ -498,23 +516,27 @@ export default function Home() {
                       privacy={privacy}
                       name={name}
                       onSelect={setSelected}
-                      onAdd={add}
+                      onAdd={hostedDemo ? undefined : add}
                     />
                   ) : tab === 'Ledger events' ? (
                     <EventTable
                       entries={filteredEvents}
                       privacy={privacy}
                       name={name}
-                      reverse={(id) => {
-                        if (
-                          confirm(
-                            'Reverse this transaction? The original entry will remain in the audit ledger.',
-                          )
-                        )
-                          request({ action: 'reverse', id }, 'Transaction reversed').catch(
-                            () => {},
-                          );
-                      }}
+                      reverse={
+                        hostedDemo
+                          ? undefined
+                          : (id) => {
+                              if (
+                                confirm(
+                                  'Reverse this transaction? The original entry will remain in the audit ledger.',
+                                )
+                              )
+                                request({ action: 'reverse', id }, 'Transaction reversed').catch(
+                                  () => {},
+                                );
+                            }
+                      }
                     />
                   ) : (
                     <div className="table-scroll">
@@ -563,7 +585,7 @@ export default function Home() {
                         privacy={privacy}
                         name={name}
                         onSelect={setSelected}
-                        onAdd={add}
+                        onAdd={hostedDemo ? undefined : add}
                       />
                     ) : (
                       <Health
@@ -583,7 +605,7 @@ export default function Home() {
                         privacy={privacy}
                         name={name}
                         onSelect={setSelected}
-                        onAdd={add}
+                        onAdd={hostedDemo ? undefined : add}
                       />
                     ) : (
                       <Health
@@ -678,10 +700,11 @@ export default function Home() {
           name={name}
           request={request}
           busy={busy}
+          readOnly={hostedDemo}
           close={closeHolding}
         />
       )}
-      {form && (
+      {form && !hostedDemo && (
         <EntryDialog
           key={form}
           form={form}

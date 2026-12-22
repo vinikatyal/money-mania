@@ -304,6 +304,7 @@ export function HoldingDrawer({
   name,
   request,
   busy,
+  readOnly = false,
   close,
 }: {
   holding: Holding;
@@ -311,6 +312,7 @@ export function HoldingDrawer({
   name: (id: string) => string;
   request: RequestAction;
   busy: boolean;
+  readOnly?: boolean;
   close: () => void;
 }) {
   const [error, setError] = useState('');
@@ -373,7 +375,7 @@ export function HoldingDrawer({
             </b>
           </div>
         </div>
-        {!fixed(h.kind) && (
+        {!readOnly && !fixed(h.kind) && (
           <form className="price-form" onSubmit={save}>
             <h3>Update valuation</h3>
             <div className="form-grid">

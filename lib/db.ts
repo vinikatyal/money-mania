@@ -45,7 +45,24 @@ export function tx<T>(db: DatabaseSync, fn: () => T): T {
     throw e;
   }
 }
+export function hostedDemo() {
+  return process.env.VERCEL === '1' || process.env.NEXT_PUBLIC_MONEYMANIA_HOSTED_DEMO === '1';
+}
 export function database(mode: Mode) {
+  if (hostedDemo()) {
+    if (mode !== 'sample') throw Error('Real portfolios are unavailable in the hosted demo.');
+    cache.chavanniDbs ??= new Map();
+    const key = ':hosted-demo:';
+    let db = cache.chavanniDbs.get(key);
+    if (!db) {
+      db = new DatabaseSync(':memory:');
+      db.exec(schema);
+      seed(db);
+      db.exec('PRAGMA query_only=ON');
+      cache.chavanniDbs.set(key, db);
+    }
+    return db;
+  }
   const dir = process.env.CHAVANNI_DATA_DIR || join(process.cwd(), 'data');
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   const file = join(dir, mode === 'sample' ? 'sample.sqlite' : 'portfolio.sqlite');

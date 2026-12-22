@@ -35,7 +35,7 @@ export function Overview({
   name: (id: string) => string;
   go: (page: string) => void;
   select: (key: string) => void;
-  add: () => void;
+  add?: () => void;
 }) {
   const [period, setPeriod] = useState('1Y');
   const value = sum(holdings.map((h) => h.value ?? 0)),

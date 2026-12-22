@@ -22,9 +22,15 @@ npm run format     # Format source code
 npm run format:check
 ```
 
-Development and production artifacts are isolated: `npm run dev` writes to `.next-dev/`, while `npm run build` and `npm start` use `.next-prod/`. Do not run two development servers in the same checkout, or rebuild `.next-prod/` while a production server is serving from it. If you encounter missing webpack chunks or cache files, stop the affected server, remove only its generated build directory, and restart it. The SQLite `data/` directory is independent and must not be removed when clearing build artifacts.
+Development and production artifacts are isolated: `npm run dev` writes to `.next-dev/`, while `npm run build` and `npm start` use the standard `.next/` output directory, compatible with Vercel. Do not run two development servers in the same checkout, or rebuild `.next/` while a production server is serving from it. If you encounter missing webpack chunks or cache files, stop the affected server, remove only its generated build directory, and restart it. The SQLite `data/` directory is independent and must not be removed when clearing build artifacts.
 
 Both launch scripts bind to `127.0.0.1`; do not expose the service to a network without adding authentication and HTTPS. Node's native `node:sqlite` is used, with no Python or external database dependency.
+
+## Deploying a preview to Vercel
+
+Select the Next.js framework preset, use `npm run build`, and leave the Output Directory override disabled (Next.js default: `.next`). Use Node.js 22 or 24. The app detects Vercel via its `VERCEL=1` system environment variable; if automatic system variables are disabled, set `NEXT_PUBLIC_MONEYMANIA_HOSTED_DEMO=1` before building.
+
+The hosted version is **read-only** and contains fictional sample data in an in-memory SQLite database. Real workspaces and all write/import API requests are disabled, because Vercel Functions have no durable local filesystem and this project does not yet implement login or per-user authorization. Never upload real CAS statements to a public demo. To host real portfolios, first add authenticated user isolation and a persistent database, or deploy locally on a trusted machine with a persistent volume and access controls.
 
 ## Project structure
 

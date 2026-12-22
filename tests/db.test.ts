@@ -33,3 +33,17 @@ test('SQLite persists entries, reverses imports, prevents mutation, isolates sam
     delete process.env.CHAVANNI_DATA_DIR;
   }
 });
+
+test('Vercel demo uses read-only in-memory fictional data and denies real portfolios', () => {
+  const old = process.env.VERCEL;
+  process.env.VERCEL = '1';
+  try {
+    const db = database('sample');
+    assert(snapshot(db).entries.length > 0);
+    assert.throws(() => addMember(db, 'Unexpected', 'ABCDE1234F'), /readonly/i);
+    assert.throws(() => database('real'), /Real portfolios are unavailable/);
+  } finally {
+    if (old === undefined) delete process.env.VERCEL;
+    else process.env.VERCEL = old;
+  }
+});
