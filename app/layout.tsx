@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import './globals.css';
 export const metadata: Metadata = {
   title: 'MoneyMania — Portfolio workbench',
   description: 'Local-first household portfolio and ledger',
