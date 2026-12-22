@@ -13,7 +13,7 @@ export const kindLabel: Record<Kind, string> = {
   equity: 'Stocks',
   mutual_fund: 'Mutual funds',
   etf: 'ETFs',
-  sgb: 'Gold bonds',
+  sgb: 'Sovereign Gold Bonds',
   ppf: 'PPF',
   epf: 'EPF',
   nps: 'NPS',
@@ -59,7 +59,9 @@ export type Holding = {
   account: string;
   kind: Kind;
   units: number;
-  cost: number;
+  cost: number | null;
+  /** Latest reported closing balance used instead of incomplete FIFO units. */
+  statementDate?: string;
   price: number | null;
   priceDate: string | null;
   value: number | null;
@@ -97,6 +99,7 @@ export type Batch = {
 };
 export type Balance = {
   id: string;
+  name?: string;
   member: string;
   account: string;
   symbol: string;

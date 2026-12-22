@@ -472,7 +472,8 @@ export function Reconcile({
                 return (
                   <tr key={b.id}>
                     <td>
-                      <b>{b.symbol}</b>
+                      <b>{b.name || (b.kind === 'sgb' ? 'Sovereign Gold Bond' : b.symbol)}</b>
+                      {b.name || b.kind === 'sgb' ? <small>{b.symbol}</small> : null}
                       <small>
                         {b.account} · {name(b.member)}
                       </small>

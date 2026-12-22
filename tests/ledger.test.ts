@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { replay, validateDraft } from '../lib/ledger.ts';
+import { replay, validateDraft, portfolioHoldings } from '../lib/ledger.ts';
 import { previewCsv, readCsv } from '../lib/csv.ts';
-import type { Entry, Draft, Quote } from '../lib/model.ts';
+import type { Entry, Draft, Quote, Balance } from '../lib/model.ts';
 const base: Draft = {
   member: 'a',
   account: 'broker',
@@ -91,4 +91,100 @@ test('invalid dates and transaction amounts fail validation', () => {
   assert.throws(() => validateDraft({ ...base, date: '2024-02-30' }));
   assert.throws(() => validateDraft({ ...base, amount: 100000 }));
   assert.throws(() => validateDraft({ ...base, quantity: -5 }));
+});
+
+test('reported sovereign gold bonds are valued independently from FIFO acquisition history', () => {
+  const b: Balance = {
+    id: 'b1',
+    member: 'a',
+    account: 'Demat IN00000100000001',
+    kind: 'sgb',
+    symbol: 'IN0000000001',
+    date: '2025-04-30',
+    units: 10,
+  };
+  const quotes: Quote[] = [
+    { kind: 'sgb', symbol: b.symbol, date: b.date, price: 6000 },
+    { kind: 'sgb', symbol: b.symbol, date: '2025-05-31', price: 6500 },
+  ];
+  assert.equal(portfolioHoldings([], quotes, [b], '2025-04-29').length, 0);
+  const reported = portfolioHoldings([], quotes, [b], b.date)[0];
+  assert.equal(reported.kind, 'sgb');
+  assert.equal(reported.name, 'Sovereign Gold Bond');
+  assert.equal(reported.value, 60000);
+  assert.equal(reported.cost, null);
+  assert.equal(reported.gain, null);
+  assert.equal(reported.statementDate, b.date);
+  assert.deepEqual(reported.lots, []);
+  assert.equal(replay([], quotes).holdings.length, 0);
+  const trade = (id: string, date: string, type: Draft['type'], units: number) =>
+    entry(id, {
+      member: b.member,
+      account: b.account,
+      kind: b.kind,
+      symbol: b.symbol,
+      name: 'SGB Example',
+      date,
+      type,
+      quantity: units,
+      price: 5000,
+      amount: units * 5000,
+      fees: 0,
+    });
+  // An incomplete acquisition history must not reduce a reported balance to
+  // just the recorded buys, or cause the buys to be counted twice.
+  const partial = [trade('p', '2025-04-30', 'BUY', 2), trade('s', '2025-05-01', 'SELL', 3)];
+  const projected = portfolioHoldings(partial, quotes, [b], '2025-05-31')[0];
+  assert.equal(projected.units, 7);
+  assert.equal(projected.value, 45500);
+  assert.equal(projected.cost, null);
+  const complete = [
+    trade('full', '2025-04-30', 'SGB_ISSUE', 10),
+    trade('sold', '2025-05-01', 'REDEMPTION', 3),
+  ];
+  const known = portfolioHoldings(complete, quotes, [b], '2025-05-31')[0];
+  assert.equal(known.units, 7);
+  assert.equal(known.cost, 35000);
+  assert.equal(known.gain, 10500);
+  assert.equal(known.statementDate, undefined);
+  // Subsequent statements replace the same position; different accounts do
+  // not combine, and zero units close a previously reported position.
+  const newer = { ...b, id: 'b2', date: '2025-05-31', units: 8 };
+  const other = { ...b, id: 'b3', account: 'Other demat', units: 4 };
+  const latest = portfolioHoldings([], quotes, [newer, b, other], newer.date);
+  assert.deepEqual(
+    latest.map((h) => h.units),
+    [8, 4],
+  );
+  assert.equal(portfolioHoldings([], quotes, [b, { ...newer, units: 0 }], newer.date).length, 0);
+});
+
+test('statement-only portfolio valuation works across all asset classes, owners, and price coverage', () => {
+  const kinds = ['equity', 'mutual_fund', 'etf', 'sgb', 'ppf', 'epf', 'nps', 'custom'] as const;
+  const balances: Balance[] = kinds.map((kind, i) => ({
+    id: String(i),
+    member: 'a',
+    account: 'example',
+    kind,
+    symbol: `ASSET${i}`,
+    date: '2025-04-30',
+    units: 10,
+  }));
+  const quotes: Quote[] = balances
+    .filter((b) => ['equity', 'mutual_fund', 'etf', 'sgb', 'nps'].includes(b.kind))
+    .map((b) => ({ symbol: b.symbol, kind: b.kind, date: b.date, price: 100 }));
+  const holdings = portfolioHoldings([], quotes, balances, '2025-04-30');
+  assert.deepEqual(
+    holdings.map((h) => h.kind),
+    kinds,
+  );
+  assert.deepEqual(
+    holdings.map((h) => h.value),
+    [1000, 1000, 1000, 1000, 10, 10, 1000, null],
+  );
+  assert(holdings.every((h) => h.cost === null && h.gain === null && h.lots.length === 0));
+  const other = { ...balances[0], id: 'other', member: 'b', units: 3 };
+  const household = portfolioHoldings([], quotes, [...balances, other], '2025-04-30');
+  assert.equal(household.length, 9);
+  assert.equal(household.find((h) => h.member === 'b')?.value, 300);
 });

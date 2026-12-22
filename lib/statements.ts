@@ -75,7 +75,12 @@ function accountFor(options: ImportOptions, fallback: string) {
   return account;
 }
 function assetKind(isin: string, name: string): Kind {
-  if (/\bSGB\b|sovereign gold bond/i.test(name)) return 'sgb';
+  if (
+    /\bSGB(?:\b|\d|(?:JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)\d)|sovereign\s+gold\s+bond/i.test(
+      name,
+    )
+  )
+    return 'sgb';
   if (/\bETF\b|BEES\b/i.test(name)) return 'etf';
   return isin.startsWith('INF') ? 'mutual_fund' : 'equity';
 }
@@ -104,7 +109,7 @@ function balanceRow(
     row,
     status: 'new',
     draft: null,
-    balance: b,
+    balance: { ...b, ...(label.trim() ? { name: label.trim().slice(0, 200) } : {}) },
     label,
     error: 'Statement balance (not a purchase)',
     quote: price && price > 0 ? { symbol: b.symbol, kind: b.kind, date: b.date, price } : undefined,
@@ -326,7 +331,7 @@ export function parseCdslCsv(rows: string[][], state: Snapshot, options: ImportO
     format: 'CDSL UDiFF',
     rows: out,
     warnings: [
-      'Depository movements do not establish acquisition costs. Holdings are recorded for reconciliation; import the corresponding broker tradebook to populate the ledger.',
+      'Depository movements do not establish acquisition costs. Holdings are recorded for valuation and reconciliation; import the corresponding broker tradebook to establish acquisition history.',
     ],
   };
 }
@@ -446,6 +451,7 @@ function parseNsdlPages(
   type Layout = 'equity' | 'bond' | 'cdsl' | 'folio' | 'trade';
   let layout: Layout | null = null;
   let account = '';
+  let government = false;
   let scheme: { symbol: string; account: string; name: string } | null = null;
   let recognized = false;
   let row = 0;
@@ -474,6 +480,7 @@ function parseNsdlPages(
       const dp = s.match(/DP\s*ID\s*:?\s*(IN\d{6}|\d{8})\s*Client\s*ID\s*:?\s*(\d{8})\b/i);
       if (dp) {
         account = `Demat ${dp[1].toUpperCase()}${dp[2]}`;
+        government = false;
         layout = null;
         scheme = null;
         continue;
@@ -482,7 +489,13 @@ function parseNsdlPages(
       // Ignore the repeated navigation bar (several separate text cells).
       if (line.cells.length === 1 && /\b(?:Your Account|Demat Account)\b/i.test(s)) {
         layout = null;
+        government = false;
         scheme = null;
+        continue;
+      }
+      if (line.cells.length === 1 && /\bGovernment Securities\b/i.test(s)) {
+        government = true;
+        layout = null;
         continue;
       }
       const header = /^ISIN\b/i.test(s);
@@ -523,6 +536,7 @@ function parseNsdlPages(
         )
       ) {
         layout = null;
+        government = false;
         scheme = null;
         continue;
       } else {
@@ -652,6 +666,7 @@ function parseNsdlPages(
           let units: number, price: number, market: number;
           let holdingAccount = account;
           let kind = assetKind(isin, label);
+          if (government && kind !== 'sgb') kind = 'custom';
           if (layout === 'folio') {
             if (!folioCell || !/^\d+(?:[-/]\d+)*$/.test(folioCell.s))
               throw Error('Unreadable mutual fund folio.');
@@ -1008,7 +1023,7 @@ export function parseCasLines(
       }
     }
     warnings.add(
-      'Demat CAS imports holdings for reconciliation only; import broker tradebooks for acquisition and sale costs.',
+      'Demat CAS imports reported holdings for valuation and reconciliation; import broker tradebooks for acquisition and sale costs.',
     );
   }
   if (!rows.length)

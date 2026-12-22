@@ -383,3 +383,59 @@ test('modern NSDL e-CAS reads separate tables, centered bond ISIN, folio IDs and
     );
   }
 });
+
+test('NSDL Government Securities recognizes SGB tickers without classifying other government securities as gold', () => {
+  const rows: PdfTextRow[] = [];
+  function add(...cells: [number, string][]) {
+    rows.push({
+      y: 810 - rows.length * 10,
+      cells: cells.map(([x, s]) => ({ x, s, w: s.length * 4 })),
+    });
+  }
+  add([20, 'NSDL Consolidated Account Statement']);
+  add([20, '01-Apr-2025 to 30-Apr-2025']);
+  add([20, 'DP ID: 00000003 Client ID: 00000004']);
+  add([20, 'Government Securities']);
+  add(
+    [20, 'ISIN'],
+    [80, 'SECURITY'],
+    [213, 'Current Bal.'],
+    [287, 'Safekeep Bal.'],
+    [374, 'Pledged Bal.'],
+    [434, 'Market Price'],
+    [532, 'Value'],
+  );
+  add(
+    [20, 'IN0000000001'],
+    [80, 'SGBSEP29'],
+    [234, '10.000'],
+    [320, '0.000'],
+    [400, '0.000'],
+    [455, '6000.00'],
+    [530, '60000.00'],
+  );
+  add(
+    [20, 'IN0000000002'],
+    [80, 'Government Bond 2030'],
+    [234, '5.000'],
+    [320, '0.000'],
+    [400, '0.000'],
+    [455, '100.00'],
+    [530, '500.00'],
+  );
+  add([20, 'Sub Total']);
+  const s = parseCasLines(
+    rows.map((r) => r.cells.map((c) => c.s).join(' ')),
+    state,
+    opt,
+    [rows],
+  );
+  assert.deepEqual(
+    s.rows.map((r) => [r.balance?.kind, r.balance?.units, r.quote?.price]),
+    [
+      ['sgb', 10, 6000],
+      ['custom', 5, 100],
+    ],
+  );
+  assert.equal(s.rows[0].balance?.name, 'SGBSEP29');
+});

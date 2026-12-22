@@ -341,6 +341,12 @@ export function HoldingDrawer({
     >
       <div className="drawer-body">
         <Status text={kindLabel[h.kind]} tone="good" />
+        {h.statementDate && (
+          <p className="muted">
+            Reported balance as of {h.statementDate}. Units reflect later recorded transactions.
+            Acquisition costs are incomplete; gains are unavailable.
+          </p>
+        )}
         <Metric
           hero
           label="Current market value"
@@ -399,7 +405,8 @@ export function HoldingDrawer({
             {error && <p className="error">{error}</p>}
           </form>
         )}
-        <h3>Open FIFO lots</h3>
+        <h3>{h.cost === null ? 'Recorded lots (incomplete)' : 'Open FIFO lots'}</h3>
+        {!h.lots.length && <p className="muted">No acquisition lots recorded yet.</p>}
         {h.lots.map((l) => (
           <div className="lot-row" key={l.id}>
             <div>

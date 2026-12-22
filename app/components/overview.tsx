@@ -9,8 +9,16 @@ import {
   ReceiptText,
   ChartNoAxesCombined,
 } from 'lucide-react';
-import { type Entry, type Quote, type Holding, kinds, kindLabel, today } from '../../lib/model';
-import { replay } from '../../lib/ledger';
+import {
+  type Entry,
+  type Quote,
+  type Holding,
+  type Balance,
+  kinds,
+  kindLabel,
+  today,
+} from '../../lib/model';
+import { replay, portfolioHoldings } from '../../lib/ledger';
 import {
   Panel,
   Health,
@@ -24,6 +32,7 @@ import {
 } from './ui';
 export function Overview({
   entries,
+  balances,
   quotes,
   result,
   holdings,
@@ -35,6 +44,7 @@ export function Overview({
   add,
 }: {
   entries: Entry[];
+  balances: Balance[];
   quotes: Quote[];
   result: ReturnType<typeof replay>;
   holdings: Holding[];
@@ -47,11 +57,14 @@ export function Overview({
 }) {
   const [period, setPeriod] = useState('1Y');
   const value = sum(holdings.map((h) => h.value ?? 0)),
-    cost = sum(holdings.map((h) => h.cost)),
-    pricedCost = sum(holdings.filter((h) => h.value !== null).map((h) => h.cost)),
-    gain = value - pricedCost,
+    known = holdings.filter((h) => h.cost !== null),
+    unknown = holdings.length - known.length,
+    priced = known.filter((h) => h.gain !== null),
+    cost = known.length || !holdings.length ? sum(known.map((h) => h.cost ?? 0)) : null,
+    pricedCost = sum(priced.map((h) => h.cost ?? 0)),
+    gain = priced.length || !holdings.length ? sum(priced.map((h) => h.gain ?? 0)) : null,
     missing = holdings.filter((h) => h.price === null),
-    returns = pricedCost ? (gain / pricedCost) * 100 : null;
+    returns = pricedCost && gain !== null ? (gain / pricedCost) * 100 : null;
   const now = today(),
     fy = Number(now.slice(0, 4)) - (Number(now.slice(5, 7)) < 4 ? 1 : 0),
     gains = result.gains.filter((g) => g.date >= `${fy}-04-01` && g.date < `${fy + 1}-04-01`),
@@ -70,11 +83,12 @@ export function Overview({
     if (period === '3M') date.setMonth(date.getMonth() - 3);
     else date.setFullYear(date.getFullYear() - 1);
     const cutoff = period === 'ALL' ? '0000-00-00' : date.toISOString().slice(0, 10),
-      symbolSet = new Set(entries.map((e) => e.kind + '|' + e.symbol)),
+      symbolSet = new Set([...entries, ...balances].map((e) => e.kind + '|' + e.symbol)),
       dates = [
         ...new Set([
           cutoff,
           ...entries.map((e) => e.date),
+          ...balances.map((b) => b.date),
           ...quotes.filter((q) => symbolSet.has(q.kind + '|' + q.symbol)).map((q) => q.date),
           today(),
         ]),
@@ -83,9 +97,9 @@ export function Overview({
         .sort();
     return dates.map((date) => ({
       date,
-      value: sum(replay(entries, quotes, date).holdings.map((h) => h.value ?? 0)),
+      value: sum(portfolioHoldings(entries, quotes, balances, date).map((h) => h.value ?? 0)),
     }));
-  }, [entries, quotes, period]);
+  }, [entries, quotes, balances, period]);
   const stale = holdings.filter(
     (h) => h.priceDate && Date.parse(today()) - Date.parse(h.priceDate) > 7 * 86400000,
   );
@@ -94,7 +108,9 @@ export function Overview({
       label: 'Invested cost',
       value: cost,
       icon: Wallet,
-      note: 'Cost of open positions',
+      note: unknown
+        ? `Known cost only · ${unknown} positions incomplete`
+        : 'Cost of open positions',
       tone: 'normal',
       color: 'sky',
     },
@@ -102,8 +118,8 @@ export function Overview({
       label: 'Unrealized P&L',
       value: gain,
       icon: TrendingUp,
-      note: 'On priced holdings',
-      tone: gain >= 0 ? 'positive' : 'negative',
+      note: unknown ? 'Only positions with known costs' : 'On priced holdings',
+      tone: gain === null ? 'normal' : gain >= 0 ? 'positive' : 'negative',
       trend: true,
       color: 'peach',
     },
@@ -131,7 +147,7 @@ export function Overview({
           <strong className="balance-amount">{fmtMoney(value, privacy)}</strong>
           <div className="balance-return">
             <Trend value={returns} privacy={privacy} />
-            <span>Unrealized return</span>
+            <span>{unknown ? 'Return on known costs only' : 'Unrealized return'}</span>
           </div>
           <div className="balance-bottom">
             <span>{holdings.length} open positions</span>
@@ -161,7 +177,7 @@ export function Overview({
       <div className="dashboard-detail-grid">
         <Panel
           title="Portfolio performance"
-          description="Recorded market value over time"
+          description="Recorded market value and statement balances over time"
           className="performance-panel"
           action={
             <div className="segments chart-period" aria-label="Valuation history period">
@@ -277,6 +293,13 @@ export function Overview({
                 : 'Every open position has a recorded price or balance.'
             }
           />
+          {unknown > 0 && (
+            <Health
+              good={false}
+              title={`${unknown} holdings without complete costs`}
+              description="Add acquisition history to calculate gains."
+            />
+          )}
           <Health
             good={!result.issues.length}
             title={

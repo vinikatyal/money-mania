@@ -81,14 +81,14 @@ tests/                       Ledger, format, privacy and encryption tests
 - Manual transactions, FIFO open lots, realized gains and income
 - Manual dated quotes and valuation history
 - Detailed and summary mutual fund CAS PDF, including password-protected files
-- NSDL e-CAS PDF: NSDL/CDSL demat holdings, bonds, mutual fund folio balances and priced mutual fund transactions. Holdings without acquisition history are recorded for reconciliation.
+- NSDL e-CAS PDF: NSDL/CDSL demat holdings, bonds, mutual fund folio balances and priced mutual fund transactions. Statement-reported holdings, including sovereign gold bonds under Government Securities, appear in portfolio valuations without creating acquisition lots.
 - Zerodha-style delivery tradebook CSV/XLSX, CDSL UDiFF CSV/DPC9, compatible text-based demat CAS, and universal Chavanni CSV
 - Statement preview, duplicate detection, import, reversal and reconciliation
 - Data-quality warnings, active CSV/JSON export and encrypted vault backup
 
 ## Limitations
 
-The original Python SQLite schema, automatic market-price sync, corporate actions, NPS-specific rules, fund look-through, XIRR/TWR, filing-ready tax calculations, scanned PDFs and unsupported broker formats are not fully ported. Summary/demat holdings do not invent acquisition lots. JavaScript number calculations require verification before accounting or tax use. This is a personal portfolio tool, not institutional accounting software.
+The original Python SQLite schema, automatic market-price sync, corporate actions, NPS-specific rules, fund look-through, XIRR/TWR, filing-ready tax calculations, scanned PDFs and unsupported broker formats are not fully ported. The portfolio uses the latest statement closing balance plus later recorded unit movements when ledger units do not reconcile. Unknown acquisition costs and unrealized returns are excluded rather than estimated. FIFO gains remain based on recorded transactions. JavaScript number calculations require verification before accounting or tax use. This is a personal portfolio tool, not institutional accounting software.
 
 ## Credit
 

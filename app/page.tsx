@@ -33,7 +33,7 @@ import {
   Lock,
 } from 'lucide-react';
 import { type Snapshot, type Kind, type Mode, kinds, kindLabel, today } from '../lib/model';
-import { replay } from '../lib/ledger';
+import { replay, portfolioHoldings } from '../lib/ledger';
 import { isPrivacyShortcut } from '../lib/keyboard';
 import {
   createVault,
@@ -209,20 +209,31 @@ export default function Home() {
       ),
     [state.entries, member, bucket],
   );
+  const scopedBalances = useMemo(
+    () =>
+      state.balances.filter(
+        (b) => (member === 'all' || b.member === member) && (bucket === 'all' || b.kind === bucket),
+      ),
+    [state.balances, member, bucket],
+  );
   const result = useMemo(
     () => replay(scoped, state.quotes, asOf ?? ''),
     [scoped, state.quotes, asOf],
   );
   const holdings = useMemo(
-      () => [...result.holdings].sort((a, b) => (b.value ?? 0) - (a.value ?? 0)),
-      [result.holdings],
+      () =>
+        portfolioHoldings(scoped, state.quotes, scopedBalances, asOf ?? '', result).sort(
+          (a, b) => (b.value ?? 0) - (a.value ?? 0),
+        ),
+      [scoped, state.quotes, scopedBalances, asOf, result],
     ),
     missing = holdings.filter((h) => h.price === null),
     stale = holdings.filter(
       (h) => h.priceDate && asOf && Date.parse(asOf) - Date.parse(h.priceDate) > 7 * 86400000,
     ),
     selectedHolding = holdings.find((h) => h.key === selected);
-  const allQuality = missing.length + stale.length + result.issues.length;
+  const unknownCosts = holdings.filter((h) => h.cost === null);
+  const allQuality = missing.length + stale.length + result.issues.length + unknownCosts.length;
   const name = (id: string) => state.members.find((m) => m.id === id)?.name || 'Unknown';
   const filtered = holdings.filter((h) =>
     [h.name, h.symbol, h.account, name(h.member)]
@@ -608,6 +619,7 @@ export default function Home() {
               {page === 'Overview' && (
                 <Overview
                   entries={scoped}
+                  balances={scopedBalances}
                   quotes={state.quotes}
                   result={result}
                   holdings={holdings}
@@ -708,7 +720,9 @@ export default function Home() {
                           )}
                         </tbody>
                       </table>
-                      {!filtered.length && <Empty text="No open lots." />}
+                      {!filtered.some((h) => h.lots.length) && (
+                        <Empty text="No recorded open lots." />
+                      )}
                     </div>
                   )}
                 </Panel>
@@ -716,6 +730,19 @@ export default function Home() {
               {page === 'Allocation' && <Allocation holdings={holdings} privacy={privacy} />}
               {page === 'Data quality' && (
                 <>
+                  {unknownCosts.length > 0 && (
+                    <Panel
+                      title="Missing acquisition history"
+                      description="Reported statement holdings are valued, but excluded from unrealized profit and loss until acquisition records reconcile."
+                    >
+                      <HoldingTable
+                        holdings={unknownCosts}
+                        privacy={privacy}
+                        name={name}
+                        onSelect={setSelected}
+                      />
+                    </Panel>
+                  )}
                   <Panel
                     title="Missing valuations"
                     description="Excluded from market value and unrealized gain totals."

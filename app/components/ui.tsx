@@ -189,6 +189,7 @@ export function HoldingTable({
                     <b title={h.name}>{h.name}</b>
                     <small>
                       {kindLabel[h.kind]} · {h.symbol}
+                      {h.statementDate ? ' · Statement balance' : ''}
                     </small>
                   </span>
                 </button>
@@ -200,7 +201,9 @@ export function HoldingTable({
                     <small>{h.account}</small>
                   </td>
                   <td className="num">{fmtQty(h.units, privacy)}</td>
-                  <td className="num">{fmtMoney(h.cost / h.units, privacy, true)}</td>
+                  <td className="num">
+                    {fmtMoney(h.cost === null ? null : h.cost / h.units, privacy, true)}
+                  </td>
                   <td className="num">{fmtMoney(h.price, privacy, true)}</td>
                 </>
               )}
@@ -211,7 +214,9 @@ export function HoldingTable({
                 {fmtMoney(h.gain, privacy)}
                 <small>
                   {h.gain === null
-                    ? 'Missing quote'
+                    ? h.cost === null
+                      ? 'Unknown cost'
+                      : 'Missing quote'
                     : fmtPct(h.cost ? (h.gain / h.cost) * 100 : null, privacy)}
                 </small>
               </td>

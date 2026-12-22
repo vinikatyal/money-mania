@@ -112,6 +112,8 @@ function addBalance(t: Tables, b: Omit<Balance, 'id'>) {
   if (!b || typeof b !== 'object') throw Error('Invalid balance.');
   member(t, b.member);
   if (
+    (b.name !== undefined &&
+      (typeof b.name !== 'string' || !b.name.trim() || b.name.length > 200)) ||
     typeof b.account !== 'string' ||
     !b.account.trim() ||
     typeof b.symbol !== 'string' ||
@@ -125,6 +127,7 @@ function addBalance(t: Tables, b: Omit<Balance, 'id'>) {
     throw Error('Enter a valid account, asset, date and units.');
   const balance = {
     member: b.member,
+    ...(b.name ? { name: b.name.trim() } : {}),
     account: b.account.trim(),
     symbol: b.symbol.trim().toUpperCase(),
     kind: b.kind,
@@ -306,6 +309,7 @@ export function validateLedger(raw: unknown): Ledger {
       !text(b.id) ||
       !members.has(b.member) ||
       !text(b.account) ||
+      (b.name !== undefined && (!text(b.name) || b.name.length > 200)) ||
       !text(b.symbol) ||
       !kinds.includes(b.kind) ||
       !isDate(b.date) ||
