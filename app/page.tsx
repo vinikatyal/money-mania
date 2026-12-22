@@ -73,10 +73,26 @@ const descriptions: Record<string, string> = {
   Settings: 'Manage family members and local portfolio data.',
 };
 const hostedDemo = process.env.NEXT_PUBLIC_MONEYMANIA_HOSTED_DEMO === '1';
+// Browser preferences are read only after hydration; storage may be unavailable in private browsers.
+function readPreference(key: string) {
+  try {
+    return window.localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+function writePreference(key: string, value: string) {
+  try {
+    window.localStorage.setItem(key, value);
+  } catch {
+    /* Preferences are optional. */
+  }
+}
 const initial: Snapshot = { members: [], entries: [], quotes: [], balances: [], batches: [] };
 export default function Home() {
   const [mode, setMode] = useState<Mode>('sample'),
     [ready, setReady] = useState(false),
+    [asOf, setAsOf] = useState<string | null>(null),
     [state, setState] = useState<Snapshot>(initial),
     [page, setPage] = useState('Overview'),
     [member, setMember] = useState('all'),
@@ -94,14 +110,16 @@ export default function Home() {
     [search, setSearch] = useState(''),
     [refresh, setRefresh] = useState(0);
   useEffect(() => {
-    setMode(!hostedDemo && localStorage.getItem('chavanni-mode') === 'real' ? 'real' : 'sample');
-    setDark(localStorage.getItem('chavanni-theme') === 'dark');
+    setMode(!hostedDemo && readPreference('chavanni-mode') === 'real' ? 'real' : 'sample');
+    setDark(readPreference('chavanni-theme') === 'dark');
+    // Do not render the build-time or server date into static HTML.
+    setAsOf(today());
     setReady(true);
   }, []);
   useEffect(() => {
     if (!ready) return;
     document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-    localStorage.setItem('chavanni-theme', dark ? 'dark' : 'light');
+    writePreference('chavanni-theme', dark ? 'dark' : 'light');
   }, [dark, ready]);
   useEffect(() => {
     if (!ready) return;
@@ -114,7 +132,8 @@ export default function Home() {
     setBucket('all');
     setForm(null);
     setSearch('');
-    localStorage.setItem('chavanni-mode', mode);
+    setAsOf(today());
+    if (!hostedDemo) writePreference('chavanni-mode', mode);
     fetch(`/api/ledger?mode=${mode}`, { signal: controller.signal, cache: 'no-store' })
       .then(async (r) => {
         const body = await r.json();
@@ -160,14 +179,17 @@ export default function Home() {
       ),
     [state.entries, member, bucket],
   );
-  const result = useMemo(() => replay(scoped, state.quotes, today()), [scoped, state.quotes]);
+  const result = useMemo(
+    () => replay(scoped, state.quotes, asOf ?? ''),
+    [scoped, state.quotes, asOf],
+  );
   const holdings = useMemo(
       () => [...result.holdings].sort((a, b) => (b.value ?? 0) - (a.value ?? 0)),
       [result.holdings],
     ),
     missing = holdings.filter((h) => h.price === null),
     stale = holdings.filter(
-      (h) => h.priceDate && Date.parse(today()) - Date.parse(h.priceDate) > 7 * 86400000,
+      (h) => h.priceDate && asOf && Date.parse(asOf) - Date.parse(h.priceDate) > 7 * 86400000,
     ),
     selectedHolding = holdings.find((h) => h.key === selected);
   const allQuality = missing.length + stale.length + result.issues.length;
@@ -436,12 +458,14 @@ export default function Home() {
               </div>
               <span className="as-of">
                 <Clock3 size={15} /> As of{' '}
-                {new Date(today() + 'T00:00:00Z').toLocaleDateString('en-IN', {
-                  day: 'numeric',
-                  month: 'short',
-                  year: 'numeric',
-                  timeZone: 'UTC',
-                })}
+                {asOf
+                  ? new Date(asOf + 'T00:00:00Z').toLocaleDateString('en-IN', {
+                      day: 'numeric',
+                      month: 'short',
+                      year: 'numeric',
+                      timeZone: 'UTC',
+                    })
+                  : '—'}
               </span>
             </div>
           )}

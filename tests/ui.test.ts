@@ -9,3 +9,10 @@ test('root layout includes the MoneyMania global stylesheet', () => {
   assert.match(css, /\.workspace\s*\{/);
   assert.match(css, /\.dashboard-hero-grid\s*\{/);
 });
+
+test('initial dashboard render defers current date and browser preferences until hydration', () => {
+  const page = readFileSync(new URL('../app/page.tsx', import.meta.url), 'utf8');
+  assert.match(page, /\[asOf, setAsOf\] = useState<string \| null>\(null\)/);
+  assert.match(page, /setAsOf\(today\(\)\)/);
+  assert.doesNotMatch(page, /new Date\(today\(\)/);
+});
