@@ -30,10 +30,20 @@ import {
   Search,
   Download,
   RefreshCw,
-  LogOut,
+  Lock,
 } from 'lucide-react';
 import { type Snapshot, type Kind, type Mode, kinds, kindLabel, today } from '../lib/model';
 import { replay } from '../lib/ledger';
+import {
+  createVault,
+  unlockVault,
+  vaultExists,
+  restoreVault,
+  readWorkspace,
+  localRequest,
+} from '../lib/browser-store';
+import type { VaultKey } from '../lib/vault-crypto';
+import { VaultAccess } from './components/vault-access';
 import { Panel, Empty, Health, HoldingTable, EventTable, fmtMoney, fmtQty } from './components/ui';
 import { Overview, Allocation } from './components/overview';
 import { Imports, Reconcile, Tax, SettingsPage, exportLedger } from './components/operations';
@@ -73,10 +83,6 @@ const descriptions: Record<string, string> = {
   'Tax & income': 'Review realized FIFO gains and recorded income by financial year.',
   Settings: 'Manage family members and portfolio data.',
 };
-const hosted = process.env.NEXT_PUBLIC_MONEYMANIA_HOSTED_DEMO === '1';
-const cloudEnabled = process.env.NEXT_PUBLIC_MONEYMANIA_CLOUD === '1';
-const hostedDemo = hosted && !cloudEnabled;
-type CloudUser = { id: string; email: string };
 // Browser preferences are read only after hydration; storage may be unavailable in private browsers.
 function readPreference(key: string) {
   try {
@@ -113,31 +119,30 @@ export default function Home() {
     [tab, setTab] = useState('Positions'),
     [search, setSearch] = useState(''),
     [refresh, setRefresh] = useState(0),
-    [cloudUser, setCloudUser] = useState<CloudUser | null>(null),
-    [authReady, setAuthReady] = useState(!cloudEnabled),
-    [authError, setAuthError] = useState(''),
-    [authBusy, setAuthBusy] = useState(false);
-  const cloudLocked = cloudEnabled && mode === 'real' && !cloudUser;
-  const readOnly = (hosted && mode === 'sample') || cloudLocked;
+    [vaultKey, setVaultKey] = useState<VaultKey | null>(null),
+    [vaultKnown, setVaultKnown] = useState<boolean | null>(null),
+    [vaultError, setVaultError] = useState(''),
+    [vaultBusy, setVaultBusy] = useState(false);
+  const vaultLocked = mode === 'real' && !vaultKey;
+  const readOnly = mode === 'sample' || vaultLocked;
   useEffect(() => {
-    if (!cloudEnabled) return;
-    const controller = new AbortController();
-    fetch('/api/session', { signal: controller.signal, cache: 'no-store' })
-      .then(async (r) => {
-        const data = await r.json();
-        if (!r.ok) throw Error(data.error || 'Unable to check your session.');
-        if (!controller.signal.aborted) setCloudUser(data.user);
+    let active = true;
+    vaultExists()
+      .then((exists) => {
+        if (active) setVaultKnown(exists);
       })
       .catch((e) => {
-        if (!controller.signal.aborted) setAuthError(e.message);
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setAuthReady(true);
+        if (active) {
+          setVaultError(e.message);
+          setVaultKnown(false);
+        }
       });
-    return () => controller.abort();
+    return () => {
+      active = false;
+    };
   }, []);
   useEffect(() => {
-    setMode(!hostedDemo && readPreference('chavanni-mode') === 'real' ? 'real' : 'sample');
+    setMode(readPreference('chavanni-mode') === 'real' ? 'real' : 'sample');
     setDark(readPreference('chavanni-theme') === 'dark');
     // Do not render the build-time or server date into static HTML.
     setAsOf(today());
@@ -149,8 +154,8 @@ export default function Home() {
     writePreference('chavanni-theme', dark ? 'dark' : 'light');
   }, [dark, ready]);
   useEffect(() => {
-    if (!ready || (mode === 'real' && !authReady)) return;
-    const controller = new AbortController();
+    if (!ready || (mode === 'real' && vaultKnown === null)) return;
+    let active = true;
     setLoading(true);
     setState(initial);
     setError('');
@@ -160,30 +165,25 @@ export default function Home() {
     setForm(null);
     setSearch('');
     setAsOf(today());
-    if (!hostedDemo) writePreference('chavanni-mode', mode);
-    if (cloudLocked) {
+    writePreference('chavanni-mode', mode);
+    if (vaultLocked) {
       setLoading(false);
       return;
     }
-    fetch(`/api/ledger?mode=${mode}`, { signal: controller.signal, cache: 'no-store' })
-      .then(async (r) => {
-        const body = await r.json();
-        if (r.status === 401 && cloudEnabled && mode === 'real' && !controller.signal.aborted) {
-          setCloudUser(null);
-          setAuthError('Your session expired. Sign in again.');
-          return;
-        }
-        if (!r.ok) throw Error(body.error || 'Unable to load ledger');
-        if (!controller.signal.aborted) setState(body);
+    readWorkspace(mode, vaultKey)
+      .then((data) => {
+        if (active) setState(data);
       })
       .catch((e) => {
-        if (!controller.signal.aborted) setError(e.message);
+        if (active) setError(e.message);
       })
       .finally(() => {
-        if (!controller.signal.aborted) setLoading(false);
+        if (active) setLoading(false);
       });
-    return () => controller.abort();
-  }, [mode, refresh, ready, authReady, cloudLocked, cloudUser?.id]);
+    return () => {
+      active = false;
+    };
+  }, [mode, refresh, ready, vaultKnown, vaultLocked, vaultKey]);
   useEffect(() => {
     if (!toast) return;
     const timer = setTimeout(() => setToast(''), 4200);
@@ -243,25 +243,12 @@ export default function Home() {
       .includes(search.toLowerCase()),
   );
   async function request(body: Record<string, unknown>, success?: string) {
-    if (readOnly) throw Error('This workspace is read-only.');
+    if (readOnly) throw Error('Unlock your vault first.');
     setBusy(true);
     setError('');
     try {
-      const r = await fetch(`/api/ledger?mode=${mode}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-      });
-      const data = await r.json();
-      if (r.status === 401 && cloudEnabled && mode === 'real') {
-        setState(initial);
-        setCloudUser(null);
-        setForm(null);
-        setSelected(null);
-        setAuthError('Your session expired. Sign in again.');
-      }
-      if (!r.ok) throw Error(data.error || 'Request failed.');
-      if (data.members) setState(data);
+      const data = await localRequest(mode, vaultKey, body);
+      if ('members' in data) setState(data);
       if (success) setToast(success);
       return data;
     } catch (e) {
@@ -290,54 +277,42 @@ export default function Home() {
     setError('');
     setForm(state.members.length ? 'balance' : 'member');
   }
+  function lockVault() {
+    setVaultKey(null);
+    setState(initial);
+    setForm(null);
+    setSelected(null);
+    setToast('');
+    setVaultError('');
+    go('Overview');
+  }
   function switchMode() {
-    if (hostedDemo || busy || loading || authBusy) return;
+    if (busy || loading || vaultBusy) return;
+    if (mode === 'real') lockVault();
     setState(initial);
     setLoading(true);
     setMode(mode === 'sample' ? 'real' : 'sample');
     setToast('');
     go('Overview');
   }
-  async function login(email: string, password: string) {
-    setAuthBusy(true);
-    setAuthError('');
+  async function accessVault(password: string, backup?: File) {
+    setVaultBusy(true);
+    setVaultError('');
     try {
-      const response = await fetch('/api/session', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'login', email, password }),
-      });
-      const data = await response.json();
-      if (!response.ok || !data.user) throw Error(data.error || 'Sign-in failed.');
+      if (backup && backup.size > 85_000_000) throw Error('Backup file is too large.');
+      const key = backup
+        ? await restoreVault(JSON.parse(await backup.text()), password)
+        : vaultKnown
+          ? await unlockVault(password)
+          : await createVault(password);
+      setVaultKnown(true);
       setLoading(true);
-      setCloudUser(data.user);
+      setVaultKey(key);
       go('Overview');
     } catch (e) {
-      setAuthError((e as Error).message);
+      setVaultError((e as Error).message);
     } finally {
-      setAuthBusy(false);
-    }
-  }
-  async function logout() {
-    setAuthBusy(true);
-    setAuthError('');
-    try {
-      const r = await fetch('/api/session', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'logout' }),
-      });
-      if (!r.ok) throw Error('Unable to sign out. Try again.');
-      setState(initial);
-      setCloudUser(null);
-      setSelected(null);
-      setForm(null);
-      setToast('');
-      go('Overview');
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setAuthBusy(false);
+      setVaultBusy(false);
     }
   }
   return (
@@ -397,21 +372,13 @@ export default function Home() {
           <div className="db-status">
             <LockKeyhole size={19} className="db-lock" />
             <div>
-              <b>
-                {cloudEnabled && mode === 'real'
-                  ? 'Cloud workspace'
-                  : hosted
-                    ? 'Hosted demo'
-                    : 'Local database'}
-              </b>
+              <b>{mode === 'real' ? 'Private vault' : 'Local storage'}</b>
               <small>
-                {cloudEnabled && mode === 'real'
-                  ? cloudUser
-                    ? 'Supabase · private ledger'
-                    : 'Sign in required'
-                  : hosted
-                    ? 'Fictional sample data'
-                    : 'SQLite · on this device'}
+                {mode === 'real'
+                  ? vaultKey
+                    ? 'Encrypted · unlocked'
+                    : 'Encrypted · locked'
+                  : 'Sample · on this device'}
               </small>
             </div>
             <span className="green-dot" />
@@ -447,7 +414,7 @@ export default function Home() {
               className="icon-button"
               title="Refresh ledger"
               aria-label="Refresh ledger"
-              disabled={busy || loading || cloudLocked}
+              disabled={busy || loading || vaultLocked}
               onClick={() => setRefresh((x) => x + 1)}
             >
               <RefreshCw size={17} />
@@ -473,7 +440,7 @@ export default function Home() {
             <button
               className="workspace-button"
               aria-label={mode === 'sample' ? 'Sample workspace' : 'Real workspace'}
-              disabled={hostedDemo || busy || loading || authBusy}
+              disabled={busy || loading || vaultBusy}
               onClick={switchMode}
             >
               <span className={mode === 'sample' ? 'amber-dot' : 'green-dot'} />
@@ -485,15 +452,15 @@ export default function Home() {
               </span>
               <ChevronDown size={15} />
             </button>
-            {cloudEnabled && cloudUser && (
+            {mode === 'real' && vaultKey && (
               <button
                 className="icon-button"
-                title="Sign out of cloud workspace"
-                aria-label="Sign out"
-                disabled={busy || loading || authBusy}
-                onClick={logout}
+                title="Lock private vault"
+                aria-label="Lock vault"
+                disabled={busy || loading || vaultBusy}
+                onClick={lockVault}
               >
-                <LogOut size={18} />
+                <Lock size={18} />
               </button>
             )}
           </div>
@@ -502,18 +469,12 @@ export default function Home() {
           {mode === 'sample' && (
             <div className="sample-banner">
               <span>
-                <AlertCircle size={17} />{' '}
-                {hostedDemo
-                  ? 'Read-only hosted demo — fictional holdings only. Configure Supabase to use a real workspace online.'
-                  : hosted
-                    ? 'Read-only sample workspace — sign in to manage your real portfolio.'
-                    : 'Sample workspace — fictional holdings. Your real portfolio is separate.'}
+                <AlertCircle size={17} /> Read-only sample — fictional holdings. Your real portfolio
+                stays encrypted on this device.
               </span>
-              {!hostedDemo && (
-                <button disabled={busy || loading} onClick={switchMode}>
-                  Switch to real portfolio <ArrowRight size={16} />
-                </button>
-              )}
+              <button disabled={busy || loading} onClick={switchMode}>
+                Open private vault <ArrowRight size={16} />
+              </button>
             </div>
           )}
           <div className="page-heading">
@@ -527,7 +488,7 @@ export default function Home() {
               </button>
             )}
           </div>
-          {!cloudLocked && !['Imports', 'Settings'].includes(page) && (
+          {!vaultLocked && !['Imports', 'Settings'].includes(page) && (
             <div className="scopebar">
               <div className="scopes">
                 <label>
@@ -597,55 +558,14 @@ export default function Home() {
               </button>
             </div>
           )}
-          {cloudLocked && authReady ? (
-            <div className="cloud-signin">
-              <Panel
-                title="Sign in to your real workspace"
-                description="Your portfolio and statements are stored in your private Supabase workspace."
-              >
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    const form = new FormData(e.currentTarget);
-                    void login(String(form.get('email')), String(form.get('password')));
-                  }}
-                >
-                  <label className="field">
-                    <span>Email</span>
-                    <input
-                      name="email"
-                      type="email"
-                      autoComplete="username"
-                      required
-                      disabled={authBusy}
-                    />
-                  </label>
-                  <label className="field">
-                    <span>Password</span>
-                    <input
-                      name="password"
-                      type="password"
-                      autoComplete="current-password"
-                      required
-                      disabled={authBusy}
-                    />
-                  </label>
-                  {authError && (
-                    <div className="error" role="alert">
-                      {authError}
-                    </div>
-                  )}
-                  <button className="primary" type="submit" disabled={authBusy}>
-                    {authBusy ? 'Signing in…' : 'Sign in'}
-                  </button>
-                  <p className="footnote">
-                    Use the account created for you in Supabase Authentication. Your sample
-                    workspace stays separate.
-                  </p>
-                </form>
-              </Panel>
-            </div>
-          ) : loading || (mode === 'real' && !authReady) ? (
+          {vaultLocked && vaultKnown !== null ? (
+            <VaultAccess
+              exists={vaultKnown}
+              busy={vaultBusy}
+              error={vaultError}
+              onAccess={accessVault}
+            />
+          ) : loading || (mode === 'real' && vaultKnown === null) ? (
             <div className="loading">
               <div className="spinner" /> Loading ledger…
             </div>
@@ -842,7 +762,7 @@ export default function Home() {
               {page === 'Imports' && (
                 <Imports
                   key={mode}
-                  maxBytes={hosted ? 3_000_000 : 8_000_000}
+                  maxBytes={8_000_000}
                   state={state}
                   privacy={privacy}
                   request={request}
@@ -863,7 +783,8 @@ export default function Home() {
               {page === 'Tax & income' && <Tax result={result} privacy={privacy} name={name} />}
               {page === 'Settings' && (
                 <SettingsPage
-                  cloud={cloudEnabled && mode === 'real'}
+                  request={request}
+                  busy={busy}
                   state={state}
                   mode={mode}
                   privacy={privacy}
@@ -874,10 +795,10 @@ export default function Home() {
           )}
         </div>
         <footer>
-          <span>MoneyMania · Portfolio workbench</span>
+          <span>MoneyMania · On-device portfolio</span>
           <span>
-            {mode === 'sample' ? 'Sample data' : cloudEnabled ? 'Cloud ledger' : 'Real ledger'} ·{' '}
-            {state.members.length} member
+            {mode === 'sample' ? 'Sample data' : 'Private local ledger'} · {state.members.length}{' '}
+            member
             {state.members.length === 1 ? '' : 's'}
           </span>
         </footer>

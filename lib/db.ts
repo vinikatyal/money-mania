@@ -355,9 +355,9 @@ function seed(db: DatabaseSync) {
   });
 }
 
-// Cloud persistence stores the complete normalized ledger, not only the active snapshot.
+// The legacy export stores the complete normalized ledger, not only the active snapshot.
 // Keep foreign-key dependency order stable so reversals, imports and quotes survive round trips.
-const cloudTables = {
+const ledgerTables = {
   members: ['id', 'name', 'pan'],
   batches: ['id', 'filename', 'created', 'count', 'undone'],
   entries: [
@@ -382,39 +382,39 @@ const cloudTables = {
   batch_quotes: ['batch', 'symbol', 'kind', 'date', 'price'],
   metadata: ['key', 'value'],
 } as const;
-type CloudValue = string | number | null;
-export type CloudLedger = {
+type LedgerValue = string | number | null;
+export type LedgerDump = {
   version: 1;
-  tables: Record<keyof typeof cloudTables, Record<string, CloudValue>[]>;
+  tables: Record<keyof typeof ledgerTables, Record<string, LedgerValue>[]>;
 };
-export function dumpCloudLedger(db: DatabaseSync): CloudLedger {
+export function dumpLedgerDump(db: DatabaseSync): LedgerDump {
   return {
     version: 1,
     tables: Object.fromEntries(
-      Object.entries(cloudTables).map(([table, columns]) => [
+      Object.entries(ledgerTables).map(([table, columns]) => [
         table,
         db.prepare(`SELECT ${columns.join(',')} FROM ${table} ORDER BY ${columns[0]}`).all(),
       ]),
-    ) as CloudLedger['tables'],
+    ) as LedgerDump['tables'],
   };
 }
-export function openCloudLedger(dump?: unknown): DatabaseSync {
+export function openLedgerDump(dump?: unknown): DatabaseSync {
   const db = new DatabaseSync(':memory:');
   try {
     db.exec(schema);
     if (dump === undefined) return db;
-    const d = dump as CloudLedger;
+    const d = dump as LedgerDump;
     if (!d || d.version !== 1 || !d.tables || typeof d.tables !== 'object')
-      throw Error('Unsupported cloud ledger format.');
+      throw Error('Unsupported ledger backup format.');
     tx(db, () => {
-      for (const [table, columns] of Object.entries(cloudTables)) {
-        const rows = d.tables[table as keyof typeof cloudTables];
-        if (!Array.isArray(rows)) throw Error('Cloud ledger table is missing.');
+      for (const [table, columns] of Object.entries(ledgerTables)) {
+        const rows = d.tables[table as keyof typeof ledgerTables];
+        if (!Array.isArray(rows)) throw Error('Ledger backup table is missing.');
         const insert = db.prepare(
           `INSERT INTO ${table} (${columns.join(',')}) VALUES (${columns.map(() => '?').join(',')})`,
         );
         for (const row of rows) {
-          if (!row || typeof row !== 'object') throw Error('Invalid cloud ledger row.');
+          if (!row || typeof row !== 'object') throw Error('Invalid ledger backup row.');
           const values = columns.map((c) => row[c]);
           if (
             values.some(
@@ -424,7 +424,7 @@ export function openCloudLedger(dump?: unknown): DatabaseSync {
                 (typeof v !== 'number' || !Number.isFinite(v)),
             )
           )
-            throw Error('Invalid cloud ledger field.');
+            throw Error('Invalid ledger backup field.');
           insert.run(...values);
         }
       }

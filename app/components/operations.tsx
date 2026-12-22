@@ -24,6 +24,7 @@ import {
 import { replay } from '../../lib/ledger';
 import { csvString } from '../../lib/csv';
 import type { Statement } from '../../lib/statements';
+import { exportVault } from '../../lib/browser-store';
 import {
   Panel,
   Empty,
@@ -87,7 +88,7 @@ export function Imports({
   busy: boolean;
   onMember: () => void;
 }) {
-  const [file, setFile] = useState<{ name: string; data: string } | null>(null),
+  const [file, setFile] = useState<{ name: string; data: Uint8Array } | null>(null),
     [person, setPerson] = useState(state.members[0]?.id || ''),
     [statement, setStatement] = useState<Statement | null>(null),
     [fileError, setFileError] = useState(''),
@@ -121,10 +122,7 @@ export function Imports({
     }
     try {
       const bytes = new Uint8Array(await item.arrayBuffer());
-      let binary = '';
-      for (let i = 0; i < bytes.length; i += 16384)
-        binary += String.fromCharCode(...bytes.subarray(i, i + 16384));
-      setFile({ name: item.name, data: btoa(binary) });
+      setFile({ name: item.name, data: bytes });
     } catch {
       setFileError('Could not read this file.');
     } finally {
@@ -149,7 +147,7 @@ export function Imports({
     <>
       <Panel
         title="Import transactions"
-        description="CAS PDFs, broker tradebooks and depository statements · preview before committing"
+        description="CAS PDFs, broker tradebooks and depository statements · processed locally"
       >
         <div
           className="upload-zone"
@@ -644,14 +642,17 @@ export function SettingsPage({
   mode,
   privacy,
   onMember,
-  cloud = false,
+  request,
+  busy,
 }: {
   state: Snapshot;
-  cloud?: boolean;
+  request: RequestAction;
+  busy: boolean;
   mode: Mode;
   privacy: boolean;
   onMember: () => void;
 }) {
+  const [backupError, setBackupError] = useState('');
   return (
     <>
       <Panel
@@ -688,13 +689,83 @@ export function SettingsPage({
         )}
       </Panel>
       <Panel
-        title={cloud ? 'Cloud data' : 'Local data'}
-        description={
-          cloud
-            ? 'Active workspace: real. Your ledger belongs to your signed-in Supabase account.'
-            : `Active workspace: ${mode}. Real and sample data live in separate SQLite files.`
-        }
+        title="Local data"
+        description="Your workspaces stay in this browser. Back them up before clearing site data."
       >
+        {mode === 'real' && (
+          <>
+            <div className="setting-row">
+              <ShieldCheck size={23} />
+              <div>
+                <b>Encrypted backup</b>
+                <p>
+                  Download the complete vault, including transaction history, reversals, balances
+                  and quotes. Restore it in another browser with your vault password.
+                </p>
+              </div>
+              <button
+                className="secondary"
+                disabled={busy}
+                onClick={async () => {
+                  setBackupError('');
+                  try {
+                    download(
+                      'moneymania-vault.json',
+                      JSON.stringify(await exportVault()),
+                      'application/json',
+                    );
+                  } catch (e) {
+                    setBackupError((e as Error).message);
+                  }
+                }}
+              >
+                <Download size={16} /> Back up vault
+              </button>
+            </div>
+            {!state.members.length && (
+              <>
+                <div className="setting-row">
+                  <FileUp size={23} />
+                  <div>
+                    <b>Import existing ledger backup</b>
+                    <p>
+                      Import a full version-1 ledger JSON from the previous local SQLite app. The
+                      file is encrypted immediately and never uploaded.
+                    </p>
+                  </div>
+                  <label className="secondary upload-label">
+                    Import JSON
+                    <input
+                      type="file"
+                      accept=".json,application/json"
+                      disabled={busy}
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        e.target.value = '';
+                        if (!file) return;
+                        setBackupError('');
+                        try {
+                          if (file.size > 50_000_000) throw Error('Backup is too large.');
+                          await request(
+                            { action: 'restoreLegacy', backup: JSON.parse(await file.text()) },
+                            'Ledger imported into private vault',
+                          );
+                        } catch (e) {
+                          setBackupError((e as Error).message);
+                        }
+                      }}
+                    />
+                  </label>
+                </div>
+              </>
+            )}
+            {backupError && (
+              <div className="error" role="alert">
+                {backupError}
+              </div>
+            )}
+          </>
+        )}
         <div className="setting-row">
           <Database size={23} />
           <div>
@@ -732,12 +803,11 @@ export function SettingsPage({
           <div>
             <b>Security</b>
             <p>
-              {cloud
-                ? 'Account authentication and database row-level security restrict access to your workspace.'
-                : 'Localhost-only by default. Passkey authentication and encrypted backup/restore have not been implemented.'}
+              Real portfolio records are encrypted with your vault password. There is no cloud
+              account or password recovery. Keep backups secure.
             </p>
           </div>
-          <Status text={cloud ? 'Private account' : 'Local only'} />
+          <Status text="Local only" />
         </div>
       </Panel>
     </>

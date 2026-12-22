@@ -8,8 +8,11 @@
     "start": "next start --hostname 127.0.0.1",
     "test": "node --experimental-strip-types --disable-warning=ExperimentalWarning --test tests/*.test.ts",
     "typecheck": "tsc --noEmit",
-    "format": "prettier --write app lib tests *.json *.ts *.md",
-    "format:check": "prettier --check app lib tests *.json *.ts *.md"
+    "format": "prettier --write app lib tests scripts *.json *.ts *.md",
+    "format:check": "prettier --check app lib tests scripts *.json *.ts *.md",
+    "predev": "node scripts/prepare-pdf-assets.mjs",
+    "prebuild": "node scripts/prepare-pdf-assets.mjs",
+    "export:local": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/export-local.ts"
   },
   "engines": {
     "node": ">=22.13"

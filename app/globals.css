@@ -2241,19 +2241,30 @@ footer {
   }
 }
 
-/* Private cloud workspace sign-in */
-.cloud-signin {
+/* Local encrypted vault access */
+.vault-access {
   max-width: 480px;
   margin: 28px auto;
 }
-.cloud-signin form {
+.vault-access form {
   display: grid;
   gap: 16px;
 }
-.cloud-signin .primary {
+.vault-access .primary {
   justify-content: center;
 }
-.cloud-signin .footnote {
+.vault-access .footnote {
   margin: 0;
   line-height: 1.5;
+}
+
+.vault-shield {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  color: var(--muted);
+  margin: 16px 0;
+}
+.vault-access form .secondary {
+  justify-content: center;
 }

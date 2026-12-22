@@ -1,104 +1,94 @@
 # MoneyMania
 
-A local-first and cloud-ready portfolio workbench inspired by the open-source [Chavanni](https://github.com/shantanugoel/chavanni) project. This is a new, deliberately scoped Next.js/TypeScript implementation, not a drop-in replacement for the original Python application's database or full feature set.
+A privacy-first household portfolio workbench inspired by the open-source [Chavanni](https://github.com/shantanugoel/chavanni) project. MoneyMania is a Next.js/TypeScript web app; financial information is processed and stored **on your device**, not in a hosted database.
 
-## Getting started
+## Run locally or deploy
 
-Requirements: Node.js 22.13 or later (Node.js 24 LTS recommended) and npm.
+Requires Node.js 22.13 or later (Node.js 24 LTS recommended).
 
 ```sh
 npm install
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000). The first visit opens an isolated fictional sample portfolio. Switch to the real workspace to add your own family members and investments.
+Open [http://localhost:3000](http://localhost:3000). The read-only fictional sample loads without creating a vault. Click **Open private vault**, choose a strong local password, and add your household's investments.
 
 ```sh
 npm run build      # Production build
-npm start          # Serve production build on localhost
+npm start          # Serve the production build locally
 npm run typecheck  # TypeScript checks
-npm test           # Ledger and database regression tests
+npm test           # Ledger, import and encryption regression tests
 npm run format     # Format source code
 npm run format:check
 ```
 
-Development and production artifacts are isolated: `npm run dev` writes to `.next-dev/`, while `npm run build` and `npm start` use the standard `.next/` output directory, compatible with Vercel. Do not run two development servers in the same checkout, or rebuild `.next/` while a production server is serving from it. If you encounter missing webpack chunks or cache files, stop the affected server, remove only its generated build directory, and restart it. The SQLite `data/` directory is independent and must not be removed when clearing build artifacts.
+Vercel: select the Next.js framework preset, use `npm run build`, and leave the Output Directory override disabled. No database, backend credentials, or environment variables are needed. The build copies the PDF worker and fonts from installed dependencies into local static assets; no CDN is needed. For self-hosting, use HTTPS (localhost also supports Web Crypto).
 
-Both launch scripts bind to `127.0.0.1`; do not expose the service to a network without adding authentication and HTTPS. Node's native `node:sqlite` is used, with no Python dependency; Supabase is optional.
+Development writes to `.next-dev/` and production builds use `.next/`. Do not rebuild a directory while its server is running. Generated build directories can be safely cleared after stopping the server; do not delete the legacy `data/` directory if you have records there.
 
-## Deploying to Vercel
+## How the private vault works
 
-Select the Next.js framework preset, use `npm run build`, and leave the Output Directory override disabled (Next.js default: `.next`). Use Node.js 22 or 24. The app detects Vercel via its `VERCEL=1` system environment variable; if automatic system variables are disabled, set `NEXT_PUBLIC_MONEYMANIA_HOSTED_DEMO=1` before building.
+- Real records are kept only in an **IndexedDB** vault inside the current browser profile and site origin.
+- AES-256-GCM encrypts the complete ledger, with a fresh random IV per save. A non-exportable key is derived from your password with PBKDF2-SHA-256, 600,000 iterations, and a random 16-byte salt. The password and key are not persisted.
+- Refreshing the page or clicking **Lock vault** requires your password again. Switching back to the sample workspace also locks the vault. An unlocked tab can access the portfolio, so lock it when leaving the device.
+- Imports are parsed in the browser. PDF passwords and source statement bytes are not sent to a server or stored. The application does not expose financial-data API endpoints.
+- IndexedDB compare-and-write transactions prevent simultaneous tabs from silently overwriting each other's edits. Imports persist only after validation completes.
+- Sample data is fictional and read-only. The real vault starts empty.
 
-Without Supabase configuration, Vercel serves a **read-only fictional sample**. Vercel's functions cannot persist a local SQLite database. With Supabase configured, the real workspace is enabled and requires sign-in; the hosted sample remains read-only.
+No remote account, login service, or synchronization is used. Separate devices, browsers, and origins (including localhost vs. Vercel) have separate vaults. An encrypted backup is the supported way to transfer your portfolio. There is no password reset; if you lose the password, your encrypted data cannot be recovered. Clearing browser/site data or storage eviction may remove the vault. Keep encrypted backups and use a unique, strong password.
 
-### Enable the private Supabase workspace
+Encryption at rest does not protect an unlocked vault against malicious browser extensions, a compromised device, or untrusted application updates. Only use a deployment you trust. CSV and JSON snapshot exports are unencrypted; store them securely.
 
-1. Create or select a Supabase project.
-2. In its **SQL Editor**, run the entire migration in [supabase/migrations/202612220001_moneymania_workspace.sql](supabase/migrations/202612220001_moneymania_workspace.sql). It creates an owner-isolated workspace table with row-level security and revision guards. It does not modify existing project tables.
-3. In Supabase **Authentication → Users**, create an email/password user and confirm the email. Disable public sign-ups under Authentication settings if the app is for personal use only. There is no public registration screen.
-4. Copy the project URL and **publishable** API key from the dashboard. For local development, copy `.env.example` to `.env.local` and fill in:
+## Backup and restore
 
-   ```dotenv
-   SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
-   SUPABASE_PUBLISHABLE_KEY=YOUR_PUBLISHABLE_KEY
-   ```
+1. Unlock the real workspace and open **Settings → Back up vault**.
+2. Save the encrypted `moneymania-vault.json` file somewhere secure.
+3. In an empty browser vault, choose **Restore an encrypted backup**, select the file, and enter the original vault password.
 
-   For Vercel, add the same two variables in **Project Settings → Environment Variables** for Production and, if desired, Preview. Never use the secret or service-role key. Do not commit `.env.local`.
+Encrypted backups contain the full ledger, including reversed transactions, batch history, balances and quote metadata. Restore never replaces an existing vault. The separate JSON snapshot and CSV options export active records only.
 
-5. Restart the local dev server (or redeploy Vercel) after setting the variables. Switch to **Real workspace**, sign in, add a family member, and import your statements. The same Supabase account uses the same ledger across devices and deployments configured with that project.
+### Migrate previous local SQLite records
 
-The cloud ledger is stored as a revisioned JSONB document in Supabase Postgres, with complete normalized records, import metadata and reversals. The existing validation engine runs on an ephemeral in-memory database on each request; the durable cloud data lives exclusively in Supabase. Row-level security isolates users, and concurrent changes use revision checks rather than silently overwriting each other. Auth session tokens are server-managed HTTP-only cookies (secure on Vercel; set `MONEYMANIA_SECURE_COOKIES=1` for self-hosted HTTPS).
+Previous Next.js SQLite files remain untouched. To move a legacy real workspace, stop the old app and export its full local ledger to a new file:
 
-Existing local SQLite data is **not uploaded automatically**. Back up your local database, export active CSV transactions from local mode, and import them after sign-in if you wish to transfer them. CSV does not include full audit history, balances, or quotes. To return to the separate local-only workspace, remove the Supabase environment variables and restart. Hosted statement uploads are limited to 3 MB because the existing JSON/base64 transport must fit Vercel's request-body limit; local uploads remain 8 MB. This storage adapter is intended for personal portfolios, not large multi-tenant institutional datasets.
+```sh
+npm run export:local -- /absolute/path/ledger-backup.json
+```
+
+Optionally add a second argument specifying the original `portfolio.sqlite` file. The command opens SQLite read-only and refuses to overwrite an existing output file. The temporary JSON contains sensitive unencrypted information. Open the new private vault, go to **Settings → Import existing ledger backup**, select the export, then create an encrypted backup and securely handle or remove the temporary file. Import is allowed only into an empty real vault.
+
+If a previous version already stored financial data in a remote database, removing the integration does **not** delete that data. Export it using the old deployment before retiring it, then delete the remote records/project yourself after confirming backups if you no longer need it.
 
 ## Project structure
 
 ```
-app/
-  api/ledger/route.ts  Local read/write API
-  components/         Dashboard, tables, forms, operational screens
-  globals.css         Responsive light and dark theme
-  layout.tsx          App metadata and layout
-  page.tsx            Workspace shell and navigation
-lib/
-  model.ts            Domain types and formatting helpers
-  ledger.ts           Validation, FIFO matching, portfolio calculations
-  csv.ts              CSV parsing, preview and export
-  db.ts               SQLite schema, transactions and sample seeding
-  supabase.ts         Server-side Auth and PostgREST client
-  cloud-ledger.ts     Private Supabase storage adapter
-supabase/migrations/  Database schema and row-level security
-tests/                Ledger and database regression tests
+app/                         Browser dashboard and private vault UI
+lib/browser-ledger.ts        Browser-safe ledger validation and operations
+lib/browser-store.ts         IndexedDB persistence and local import dispatch
+lib/vault-crypto.ts          Web Crypto encryption and key derivation
+lib/browser-statement-files.ts  Local PDF worker and document parsing
+lib/statement-file-core.ts   Shared PDF, XLSX and text parser
+lib/model.ts                 Domain types
+lib/ledger.ts                FIFO calculations and validation
+lib/db.ts                    Legacy SQLite migration and regression support only
+scripts/                     Local asset preparation and offline SQLite export
+tests/                       Ledger, format, privacy and encryption tests
 ```
 
-## Local data and privacy
-
-Separate SQLite WAL databases are created on demand in `data/`:
-
-- `portfolio.sqlite`: real workspace
-- `sample.sqlite`: fictional sample workspace
-
-The `CHAVANNI_DATA_DIR` environment variable can override the database directory. Data and generated build files are ignored by Git. The ledger and reversals are append-only; an import undo creates reversal records rather than deleting entries. JSON exports contain active records and full PANs; they are not complete database backups. For a database backup, stop the running app first, then copy the database and any SQLite sidecar files together to a secure location.
-
-## Available workflows
+## Supported workflows
 
 - Household and per-member/asset-class portfolio views
-- Manual transactions, FIFO open lots, realized gains, and income
-- Manual dated quotes and valuation history (not a calculated investment return)
+- Manual transactions, FIFO open lots, realized gains and income
+- Manual dated quotes and valuation history
 - Detailed and summary mutual fund CAS PDF, including password-protected files
-- Zerodha-style delivery tradebook CSV and XLSX, CDSL UDiFF CSV / DPC9, compatible text-based demat CAS, and universal Chavanni CSV
-- Statement previews, duplicate detection, transactional import and undo
-- Manual statement balance reconciliation
-- Data-quality warnings and scoped CSV/JSON export
-- Local privacy masking, appearance controls, and separate sample/real data
+- Zerodha-style delivery tradebook CSV/XLSX, CDSL UDiFF CSV/DPC9, compatible text-based demat CAS, and universal Chavanni CSV
+- Statement preview, duplicate detection, import, reversal and reconciliation
+- Data-quality warnings, active CSV/JSON export and encrypted vault backup
 
-## Current limitations and migration
+## Limitations
 
-This initial port does **not** support opening the original Python SQLite schema, automatic market-price sync, corporate actions, NPS-specific rules, fund look-through, XIRR/TWR, detailed Indian tax classifications or Schedule 112A, passkeys, encrypted backup/restore, or MCP. Realized gains are matched ledger figures, not filing-ready tax advice. Currency and unit calculations use JavaScript numbers with two-decimal money rounding; verify before relying on them for accounting or tax filings.
-
-To migrate transactions, export compatible universal CSV from the original app, create members with matching PANs, then import and review the results. Verify asset types, acquisition lots and balances before relying on the real portfolio. Statements can import reported NAVs and reconciliation balances; manual entries are also supported. Summary/demat holdings do not create opening lots. Import complete transaction history for portfolio values and gains. Unrecognized/scanned PDF layouts, derivative tradebooks, corporate actions, and unpriced depository transfers require manual review; full original parser parity is not claimed. PDF passwords are used only for the current request and never persisted.
+The original Python SQLite schema, automatic market-price sync, corporate actions, NPS-specific rules, fund look-through, XIRR/TWR, filing-ready tax calculations, scanned PDFs and unsupported broker formats are not fully ported. Summary/demat holdings do not invent acquisition lots. JavaScript number calculations require verification before accounting or tax use. This is a personal portfolio tool, not institutional accounting software.
 
 ## Credit
 
-Inspired by Shantanu Goel's MIT-licensed [Chavanni](https://github.com/shantanugoel/chavanni). The original code is MIT licensed; see the upstream repository for its license.
+Inspired by Shantanu Goel's MIT-licensed [Chavanni](https://github.com/shantanugoel/chavanni).

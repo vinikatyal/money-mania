@@ -9,3 +9,5 @@ data/
 .next-dev/
 .next-prod/
 next-env.d.ts
+
+public/pdfjs/

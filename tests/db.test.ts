@@ -10,8 +10,8 @@ import {
   commitCsv,
   undoBatch,
   reverse,
-  openCloudLedger,
-  dumpCloudLedger,
+  openLedgerDump,
+  dumpLedgerDump,
   upsertQuote,
   addBalance,
 } from '../lib/db.ts';
@@ -59,9 +59,9 @@ test('Vercel demo uses read-only in-memory fictional data and denies real portfo
   }
 });
 
-test('cloud ledger round trips complete records and preserves immutable reversals', () => {
-  const db = openCloudLedger();
-  let restored: ReturnType<typeof openCloudLedger> | undefined;
+test('legacy ledger backup round trips complete records and preserves immutable reversals', () => {
+  const db = openLedgerDump();
+  let restored: ReturnType<typeof openLedgerDump> | undefined;
   try {
     addMember(db, 'Cloud Test', 'ABCDE1234F');
     const member = snapshot(db).members[0].id;
@@ -78,19 +78,19 @@ test('cloud ledger round trips complete records and preserves immutable reversal
       units: 10,
     });
     const original = snapshot(db);
-    restored = openCloudLedger(JSON.parse(JSON.stringify(dumpCloudLedger(db))));
+    restored = openLedgerDump(JSON.parse(JSON.stringify(dumpLedgerDump(db))));
     assert.deepEqual(snapshot(restored), original);
     assert.throws(() => commitCsv(restored!, csv, member, 'duplicate.csv'));
     undoBatch(restored, original.batches[0].id);
-    const roundTrip = openCloudLedger(JSON.parse(JSON.stringify(dumpCloudLedger(restored))));
+    const roundTrip = openLedgerDump(JSON.parse(JSON.stringify(dumpLedgerDump(restored))));
     try {
       assert.equal(snapshot(roundTrip).entries.length, 0);
       assert.equal(snapshot(roundTrip).batches[0].undone, 1);
-      assert.equal(dumpCloudLedger(roundTrip).tables.entries.length, 1);
-      assert.equal(dumpCloudLedger(roundTrip).tables.reversals.length, 1);
+      assert.equal(dumpLedgerDump(roundTrip).tables.entries.length, 1);
+      assert.equal(dumpLedgerDump(roundTrip).tables.reversals.length, 1);
       assert.throws(() => roundTrip.exec('DELETE FROM entries'));
       assert.throws(() => roundTrip.exec('DELETE FROM reversals'));
-      assert.throws(() => openCloudLedger({ version: 1, tables: {} }), /missing/);
+      assert.throws(() => openLedgerDump({ version: 1, tables: {} }), /missing/);
     } finally {
       roundTrip.close();
     }
