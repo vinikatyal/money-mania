@@ -78,7 +78,9 @@ export function Imports({
   request,
   busy,
   onMember,
+  maxBytes = 8_000_000,
 }: {
+  maxBytes?: number;
   state: Snapshot;
   privacy: boolean;
   request: RequestAction;
@@ -112,8 +114,8 @@ export function Imports({
     setFile(null);
     setPassword('');
     setReading(true);
-    if (item.size > 8_000_000 || !/\.(pdf|xlsx|csv|txt|dpc9)$/i.test(item.name)) {
-      setFileError('Choose a PDF, XLSX, CSV, TXT or DPC9 file up to 8 MB.');
+    if (item.size > maxBytes || !/\.(pdf|xlsx|csv|txt|dpc9)$/i.test(item.name)) {
+      setFileError(`Choose a PDF, XLSX, CSV, TXT or DPC9 file up to ${maxBytes / 1_000_000} MB.`);
       setReading(false);
       return;
     }
@@ -161,7 +163,7 @@ export function Imports({
             <FileUp size={30} />
           </div>
           <strong>{reading ? 'Reading statement…' : file?.name || 'Drop in your statement'}</strong>
-          <span>PDF, XLSX, CSV, TXT or DPC9 · up to 8 MB</span>
+          <span>PDF, XLSX, CSV, TXT or DPC9 · up to {maxBytes / 1_000_000} MB</span>
           <label className="secondary upload-label">
             Select statement
             <input
@@ -642,8 +644,10 @@ export function SettingsPage({
   mode,
   privacy,
   onMember,
+  cloud = false,
 }: {
   state: Snapshot;
+  cloud?: boolean;
   mode: Mode;
   privacy: boolean;
   onMember: () => void;
@@ -684,8 +688,12 @@ export function SettingsPage({
         )}
       </Panel>
       <Panel
-        title="Local data"
-        description={`Active workspace: ${mode}. Real and sample data live in separate SQLite files.`}
+        title={cloud ? 'Cloud data' : 'Local data'}
+        description={
+          cloud
+            ? 'Active workspace: real. Your ledger belongs to your signed-in Supabase account.'
+            : `Active workspace: ${mode}. Real and sample data live in separate SQLite files.`
+        }
       >
         <div className="setting-row">
           <Database size={23} />
@@ -724,11 +732,12 @@ export function SettingsPage({
           <div>
             <b>Security</b>
             <p>
-              Localhost-only by default. Passkey authentication and encrypted backup/restore have
-              not been implemented.
+              {cloud
+                ? 'Account authentication and database row-level security restrict access to your workspace.'
+                : 'Localhost-only by default. Passkey authentication and encrypted backup/restore have not been implemented.'}
             </p>
           </div>
-          <Status text="Local only" />
+          <Status text={cloud ? 'Private account' : 'Local only'} />
         </div>
       </Panel>
     </>

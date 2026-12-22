@@ -354,3 +354,84 @@ function seed(db: DatabaseSync) {
     db.prepare("INSERT INTO metadata VALUES('seeded','1')").run();
   });
 }
+
+// Cloud persistence stores the complete normalized ledger, not only the active snapshot.
+// Keep foreign-key dependency order stable so reversals, imports and quotes survive round trips.
+const cloudTables = {
+  members: ['id', 'name', 'pan'],
+  batches: ['id', 'filename', 'created', 'count', 'undone'],
+  entries: [
+    'id',
+    'member',
+    'account',
+    'kind',
+    'symbol',
+    'name',
+    'date',
+    'type',
+    'quantity',
+    'price',
+    'amount',
+    'fees',
+    'batch',
+  ],
+  reversals: ['id', 'entry', 'created'],
+  quotes: ['symbol', 'kind', 'date', 'price'],
+  balances: ['id', 'member', 'account', 'symbol', 'kind', 'date', 'units'],
+  batch_balances: ['batch', 'balance'],
+  batch_quotes: ['batch', 'symbol', 'kind', 'date', 'price'],
+  metadata: ['key', 'value'],
+} as const;
+type CloudValue = string | number | null;
+export type CloudLedger = {
+  version: 1;
+  tables: Record<keyof typeof cloudTables, Record<string, CloudValue>[]>;
+};
+export function dumpCloudLedger(db: DatabaseSync): CloudLedger {
+  return {
+    version: 1,
+    tables: Object.fromEntries(
+      Object.entries(cloudTables).map(([table, columns]) => [
+        table,
+        db.prepare(`SELECT ${columns.join(',')} FROM ${table} ORDER BY ${columns[0]}`).all(),
+      ]),
+    ) as CloudLedger['tables'],
+  };
+}
+export function openCloudLedger(dump?: unknown): DatabaseSync {
+  const db = new DatabaseSync(':memory:');
+  try {
+    db.exec(schema);
+    if (dump === undefined) return db;
+    const d = dump as CloudLedger;
+    if (!d || d.version !== 1 || !d.tables || typeof d.tables !== 'object')
+      throw Error('Unsupported cloud ledger format.');
+    tx(db, () => {
+      for (const [table, columns] of Object.entries(cloudTables)) {
+        const rows = d.tables[table as keyof typeof cloudTables];
+        if (!Array.isArray(rows)) throw Error('Cloud ledger table is missing.');
+        const insert = db.prepare(
+          `INSERT INTO ${table} (${columns.join(',')}) VALUES (${columns.map(() => '?').join(',')})`,
+        );
+        for (const row of rows) {
+          if (!row || typeof row !== 'object') throw Error('Invalid cloud ledger row.');
+          const values = columns.map((c) => row[c]);
+          if (
+            values.some(
+              (v) =>
+                v !== null &&
+                typeof v !== 'string' &&
+                (typeof v !== 'number' || !Number.isFinite(v)),
+            )
+          )
+            throw Error('Invalid cloud ledger field.');
+          insert.run(...values);
+        }
+      }
+    });
+    return db;
+  } catch (e) {
+    db.close();
+    throw e;
+  }
+}

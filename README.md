@@ -1,6 +1,6 @@
 # MoneyMania
 
-A local-first portfolio workbench inspired by the open-source [Chavanni](https://github.com/shantanugoel/chavanni) project. This is a new, deliberately scoped Next.js/TypeScript implementation, not a drop-in replacement for the original Python application's database or full feature set.
+A local-first and cloud-ready portfolio workbench inspired by the open-source [Chavanni](https://github.com/shantanugoel/chavanni) project. This is a new, deliberately scoped Next.js/TypeScript implementation, not a drop-in replacement for the original Python application's database or full feature set.
 
 ## Getting started
 
@@ -24,13 +24,33 @@ npm run format:check
 
 Development and production artifacts are isolated: `npm run dev` writes to `.next-dev/`, while `npm run build` and `npm start` use the standard `.next/` output directory, compatible with Vercel. Do not run two development servers in the same checkout, or rebuild `.next/` while a production server is serving from it. If you encounter missing webpack chunks or cache files, stop the affected server, remove only its generated build directory, and restart it. The SQLite `data/` directory is independent and must not be removed when clearing build artifacts.
 
-Both launch scripts bind to `127.0.0.1`; do not expose the service to a network without adding authentication and HTTPS. Node's native `node:sqlite` is used, with no Python or external database dependency.
+Both launch scripts bind to `127.0.0.1`; do not expose the service to a network without adding authentication and HTTPS. Node's native `node:sqlite` is used, with no Python dependency; Supabase is optional.
 
-## Deploying a preview to Vercel
+## Deploying to Vercel
 
 Select the Next.js framework preset, use `npm run build`, and leave the Output Directory override disabled (Next.js default: `.next`). Use Node.js 22 or 24. The app detects Vercel via its `VERCEL=1` system environment variable; if automatic system variables are disabled, set `NEXT_PUBLIC_MONEYMANIA_HOSTED_DEMO=1` before building.
 
-The hosted version is **read-only** and contains fictional sample data in an in-memory SQLite database. Real workspaces and all write/import API requests are disabled, because Vercel Functions have no durable local filesystem and this project does not yet implement login or per-user authorization. Never upload real CAS statements to a public demo. To host real portfolios, first add authenticated user isolation and a persistent database, or deploy locally on a trusted machine with a persistent volume and access controls.
+Without Supabase configuration, Vercel serves a **read-only fictional sample**. Vercel's functions cannot persist a local SQLite database. With Supabase configured, the real workspace is enabled and requires sign-in; the hosted sample remains read-only.
+
+### Enable the private Supabase workspace
+
+1. Create or select a Supabase project.
+2. In its **SQL Editor**, run the entire migration in [supabase/migrations/202612220001_moneymania_workspace.sql](supabase/migrations/202612220001_moneymania_workspace.sql). It creates an owner-isolated workspace table with row-level security and revision guards. It does not modify existing project tables.
+3. In Supabase **Authentication → Users**, create an email/password user and confirm the email. Disable public sign-ups under Authentication settings if the app is for personal use only. There is no public registration screen.
+4. Copy the project URL and **publishable** API key from the dashboard. For local development, copy `.env.example` to `.env.local` and fill in:
+
+   ```dotenv
+   SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
+   SUPABASE_PUBLISHABLE_KEY=YOUR_PUBLISHABLE_KEY
+   ```
+
+   For Vercel, add the same two variables in **Project Settings → Environment Variables** for Production and, if desired, Preview. Never use the secret or service-role key. Do not commit `.env.local`.
+
+5. Restart the local dev server (or redeploy Vercel) after setting the variables. Switch to **Real workspace**, sign in, add a family member, and import your statements. The same Supabase account uses the same ledger across devices and deployments configured with that project.
+
+The cloud ledger is stored as a revisioned JSONB document in Supabase Postgres, with complete normalized records, import metadata and reversals. The existing validation engine runs on an ephemeral in-memory database on each request; the durable cloud data lives exclusively in Supabase. Row-level security isolates users, and concurrent changes use revision checks rather than silently overwriting each other. Auth session tokens are server-managed HTTP-only cookies (secure on Vercel; set `MONEYMANIA_SECURE_COOKIES=1` for self-hosted HTTPS).
+
+Existing local SQLite data is **not uploaded automatically**. Back up your local database, export active CSV transactions from local mode, and import them after sign-in if you wish to transfer them. CSV does not include full audit history, balances, or quotes. To return to the separate local-only workspace, remove the Supabase environment variables and restart. Hosted statement uploads are limited to 3 MB because the existing JSON/base64 transport must fit Vercel's request-body limit; local uploads remain 8 MB. This storage adapter is intended for personal portfolios, not large multi-tenant institutional datasets.
 
 ## Project structure
 
@@ -46,6 +66,9 @@ lib/
   ledger.ts           Validation, FIFO matching, portfolio calculations
   csv.ts              CSV parsing, preview and export
   db.ts               SQLite schema, transactions and sample seeding
+  supabase.ts         Server-side Auth and PostgREST client
+  cloud-ledger.ts     Private Supabase storage adapter
+supabase/migrations/  Database schema and row-level security
 tests/                Ledger and database regression tests
 ```
 

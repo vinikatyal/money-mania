@@ -30,6 +30,7 @@ import {
   Search,
   Download,
   RefreshCw,
+  LogOut,
 } from 'lucide-react';
 import { type Snapshot, type Kind, type Mode, kinds, kindLabel, today } from '../lib/model';
 import { replay } from '../lib/ledger';
@@ -70,9 +71,12 @@ const descriptions: Record<string, string> = {
   Imports: 'Import CAS PDFs, broker tradebooks and depository statements.',
   Reconcile: 'Compare recorded holdings with statement balances.',
   'Tax & income': 'Review realized FIFO gains and recorded income by financial year.',
-  Settings: 'Manage family members and local portfolio data.',
+  Settings: 'Manage family members and portfolio data.',
 };
-const hostedDemo = process.env.NEXT_PUBLIC_MONEYMANIA_HOSTED_DEMO === '1';
+const hosted = process.env.NEXT_PUBLIC_MONEYMANIA_HOSTED_DEMO === '1';
+const cloudEnabled = process.env.NEXT_PUBLIC_MONEYMANIA_CLOUD === '1';
+const hostedDemo = hosted && !cloudEnabled;
+type CloudUser = { id: string; email: string };
 // Browser preferences are read only after hydration; storage may be unavailable in private browsers.
 function readPreference(key: string) {
   try {
@@ -108,7 +112,30 @@ export default function Home() {
     [navOpen, setNavOpen] = useState(false),
     [tab, setTab] = useState('Positions'),
     [search, setSearch] = useState(''),
-    [refresh, setRefresh] = useState(0);
+    [refresh, setRefresh] = useState(0),
+    [cloudUser, setCloudUser] = useState<CloudUser | null>(null),
+    [authReady, setAuthReady] = useState(!cloudEnabled),
+    [authError, setAuthError] = useState(''),
+    [authBusy, setAuthBusy] = useState(false);
+  const cloudLocked = cloudEnabled && mode === 'real' && !cloudUser;
+  const readOnly = (hosted && mode === 'sample') || cloudLocked;
+  useEffect(() => {
+    if (!cloudEnabled) return;
+    const controller = new AbortController();
+    fetch('/api/session', { signal: controller.signal, cache: 'no-store' })
+      .then(async (r) => {
+        const data = await r.json();
+        if (!r.ok) throw Error(data.error || 'Unable to check your session.');
+        if (!controller.signal.aborted) setCloudUser(data.user);
+      })
+      .catch((e) => {
+        if (!controller.signal.aborted) setAuthError(e.message);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setAuthReady(true);
+      });
+    return () => controller.abort();
+  }, []);
   useEffect(() => {
     setMode(!hostedDemo && readPreference('chavanni-mode') === 'real' ? 'real' : 'sample');
     setDark(readPreference('chavanni-theme') === 'dark');
@@ -122,7 +149,7 @@ export default function Home() {
     writePreference('chavanni-theme', dark ? 'dark' : 'light');
   }, [dark, ready]);
   useEffect(() => {
-    if (!ready) return;
+    if (!ready || (mode === 'real' && !authReady)) return;
     const controller = new AbortController();
     setLoading(true);
     setState(initial);
@@ -134,20 +161,29 @@ export default function Home() {
     setSearch('');
     setAsOf(today());
     if (!hostedDemo) writePreference('chavanni-mode', mode);
+    if (cloudLocked) {
+      setLoading(false);
+      return;
+    }
     fetch(`/api/ledger?mode=${mode}`, { signal: controller.signal, cache: 'no-store' })
       .then(async (r) => {
         const body = await r.json();
+        if (r.status === 401 && cloudEnabled && mode === 'real' && !controller.signal.aborted) {
+          setCloudUser(null);
+          setAuthError('Your session expired. Sign in again.');
+          return;
+        }
         if (!r.ok) throw Error(body.error || 'Unable to load ledger');
-        setState(body);
+        if (!controller.signal.aborted) setState(body);
       })
       .catch((e) => {
-        if (e.name !== 'AbortError') setError(e.message);
+        if (!controller.signal.aborted) setError(e.message);
       })
       .finally(() => {
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [mode, refresh, ready]);
+  }, [mode, refresh, ready, authReady, cloudLocked, cloudUser?.id]);
   useEffect(() => {
     if (!toast) return;
     const timer = setTimeout(() => setToast(''), 4200);
@@ -207,7 +243,7 @@ export default function Home() {
       .includes(search.toLowerCase()),
   );
   async function request(body: Record<string, unknown>, success?: string) {
-    if (hostedDemo) throw Error('The hosted demo is read-only.');
+    if (readOnly) throw Error('This workspace is read-only.');
     setBusy(true);
     setError('');
     try {
@@ -217,6 +253,13 @@ export default function Home() {
         body: JSON.stringify(body),
       });
       const data = await r.json();
+      if (r.status === 401 && cloudEnabled && mode === 'real') {
+        setState(initial);
+        setCloudUser(null);
+        setForm(null);
+        setSelected(null);
+        setAuthError('Your session expired. Sign in again.');
+      }
       if (!r.ok) throw Error(data.error || 'Request failed.');
       if (data.members) setState(data);
       if (success) setToast(success);
@@ -229,7 +272,7 @@ export default function Home() {
     }
   }
   function go(next: string) {
-    if (hostedDemo && ['Imports', 'Reconcile', 'Settings'].includes(next)) return;
+    if (readOnly && ['Imports', 'Reconcile', 'Settings'].includes(next)) return;
     setPage(next);
     setSearch('');
     setNavOpen(false);
@@ -237,20 +280,65 @@ export default function Home() {
     setError('');
   }
   function add() {
-    if (hostedDemo) return;
+    if (readOnly) return;
     setError('');
     setSelected(null);
     setForm(state.members.length ? 'entry' : 'member');
   }
   function addBalance() {
+    if (readOnly) return;
     setError('');
     setForm(state.members.length ? 'balance' : 'member');
   }
   function switchMode() {
-    if (hostedDemo || busy || loading) return;
+    if (hostedDemo || busy || loading || authBusy) return;
+    setState(initial);
+    setLoading(true);
     setMode(mode === 'sample' ? 'real' : 'sample');
     setToast('');
     go('Overview');
+  }
+  async function login(email: string, password: string) {
+    setAuthBusy(true);
+    setAuthError('');
+    try {
+      const response = await fetch('/api/session', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'login', email, password }),
+      });
+      const data = await response.json();
+      if (!response.ok || !data.user) throw Error(data.error || 'Sign-in failed.');
+      setLoading(true);
+      setCloudUser(data.user);
+      go('Overview');
+    } catch (e) {
+      setAuthError((e as Error).message);
+    } finally {
+      setAuthBusy(false);
+    }
+  }
+  async function logout() {
+    setAuthBusy(true);
+    setAuthError('');
+    try {
+      const r = await fetch('/api/session', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'logout' }),
+      });
+      if (!r.ok) throw Error('Unable to sign out. Try again.');
+      setState(initial);
+      setCloudUser(null);
+      setSelected(null);
+      setForm(null);
+      setToast('');
+      go('Overview');
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setAuthBusy(false);
+    }
   }
   return (
     <div className="workspace">
@@ -281,7 +369,7 @@ export default function Home() {
             .map((group) => ({
               ...group,
               items: group.items.filter(
-                (n) => !hostedDemo || !['Imports', 'Reconcile', 'Settings'].includes(n.name),
+                (n) => !readOnly || !['Imports', 'Reconcile', 'Settings'].includes(n.name),
               ),
             }))
             .filter((group) => group.items.length)
@@ -309,8 +397,22 @@ export default function Home() {
           <div className="db-status">
             <LockKeyhole size={19} className="db-lock" />
             <div>
-              <b>{hostedDemo ? 'Hosted demo' : 'Local database'}</b>
-              <small>{hostedDemo ? 'Fictional sample data' : 'SQLite · on this device'}</small>
+              <b>
+                {cloudEnabled && mode === 'real'
+                  ? 'Cloud workspace'
+                  : hosted
+                    ? 'Hosted demo'
+                    : 'Local database'}
+              </b>
+              <small>
+                {cloudEnabled && mode === 'real'
+                  ? cloudUser
+                    ? 'Supabase · private ledger'
+                    : 'Sign in required'
+                  : hosted
+                    ? 'Fictional sample data'
+                    : 'SQLite · on this device'}
+              </small>
             </div>
             <span className="green-dot" />
           </div>
@@ -343,9 +445,9 @@ export default function Home() {
           <div className="header-actions">
             <button
               className="icon-button"
-              title="Refresh local ledger"
-              aria-label="Refresh local ledger"
-              disabled={busy || loading}
+              title="Refresh ledger"
+              aria-label="Refresh ledger"
+              disabled={busy || loading || cloudLocked}
               onClick={() => setRefresh((x) => x + 1)}
             >
               <RefreshCw size={17} />
@@ -371,7 +473,7 @@ export default function Home() {
             <button
               className="workspace-button"
               aria-label={mode === 'sample' ? 'Sample workspace' : 'Real workspace'}
-              disabled={hostedDemo || busy || loading}
+              disabled={hostedDemo || busy || loading || authBusy}
               onClick={switchMode}
             >
               <span className={mode === 'sample' ? 'amber-dot' : 'green-dot'} />
@@ -383,6 +485,17 @@ export default function Home() {
               </span>
               <ChevronDown size={15} />
             </button>
+            {cloudEnabled && cloudUser && (
+              <button
+                className="icon-button"
+                title="Sign out of cloud workspace"
+                aria-label="Sign out"
+                disabled={busy || loading || authBusy}
+                onClick={logout}
+              >
+                <LogOut size={18} />
+              </button>
+            )}
           </div>
         </header>
         <div className="content">
@@ -391,8 +504,10 @@ export default function Home() {
               <span>
                 <AlertCircle size={17} />{' '}
                 {hostedDemo
-                  ? 'Read-only hosted demo — fictional holdings only. Real portfolio management is available in the local app.'
-                  : 'Sample workspace — fictional holdings. Your real portfolio is separate.'}
+                  ? 'Read-only hosted demo — fictional holdings only. Configure Supabase to use a real workspace online.'
+                  : hosted
+                    ? 'Read-only sample workspace — sign in to manage your real portfolio.'
+                    : 'Sample workspace — fictional holdings. Your real portfolio is separate.'}
               </span>
               {!hostedDemo && (
                 <button disabled={busy || loading} onClick={switchMode}>
@@ -406,13 +521,13 @@ export default function Home() {
               <h1>{page === 'Overview' ? 'Portfolio overview' : page}</h1>
               <p>{descriptions[page]}</p>
             </div>
-            {!hostedDemo && (
+            {!readOnly && (
               <button className="primary add-button" disabled={loading || busy} onClick={add}>
                 <Plus size={19} /> Add transaction
               </button>
             )}
           </div>
-          {!['Imports', 'Settings'].includes(page) && (
+          {!cloudLocked && !['Imports', 'Settings'].includes(page) && (
             <div className="scopebar">
               <div className="scopes">
                 <label>
@@ -482,9 +597,57 @@ export default function Home() {
               </button>
             </div>
           )}
-          {loading ? (
+          {cloudLocked && authReady ? (
+            <div className="cloud-signin">
+              <Panel
+                title="Sign in to your real workspace"
+                description="Your portfolio and statements are stored in your private Supabase workspace."
+              >
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const form = new FormData(e.currentTarget);
+                    void login(String(form.get('email')), String(form.get('password')));
+                  }}
+                >
+                  <label className="field">
+                    <span>Email</span>
+                    <input
+                      name="email"
+                      type="email"
+                      autoComplete="username"
+                      required
+                      disabled={authBusy}
+                    />
+                  </label>
+                  <label className="field">
+                    <span>Password</span>
+                    <input
+                      name="password"
+                      type="password"
+                      autoComplete="current-password"
+                      required
+                      disabled={authBusy}
+                    />
+                  </label>
+                  {authError && (
+                    <div className="error" role="alert">
+                      {authError}
+                    </div>
+                  )}
+                  <button className="primary" type="submit" disabled={authBusy}>
+                    {authBusy ? 'Signing in…' : 'Sign in'}
+                  </button>
+                  <p className="footnote">
+                    Use the account created for you in Supabase Authentication. Your sample
+                    workspace stays separate.
+                  </p>
+                </form>
+              </Panel>
+            </div>
+          ) : loading || (mode === 'real' && !authReady) ? (
             <div className="loading">
-              <div className="spinner" /> Loading local ledger…
+              <div className="spinner" /> Loading ledger…
             </div>
           ) : (
             <>
@@ -499,7 +662,7 @@ export default function Home() {
                   name={name}
                   go={go}
                   select={setSelected}
-                  add={hostedDemo ? undefined : add}
+                  add={readOnly ? undefined : add}
                 />
               )}
               {page === 'Holdings' && (
@@ -540,7 +703,7 @@ export default function Home() {
                       privacy={privacy}
                       name={name}
                       onSelect={setSelected}
-                      onAdd={hostedDemo ? undefined : add}
+                      onAdd={readOnly ? undefined : add}
                     />
                   ) : tab === 'Ledger events' ? (
                     <EventTable
@@ -548,7 +711,7 @@ export default function Home() {
                       privacy={privacy}
                       name={name}
                       reverse={
-                        hostedDemo
+                        readOnly
                           ? undefined
                           : (id) => {
                               if (
@@ -609,7 +772,7 @@ export default function Home() {
                         privacy={privacy}
                         name={name}
                         onSelect={setSelected}
-                        onAdd={hostedDemo ? undefined : add}
+                        onAdd={readOnly ? undefined : add}
                       />
                     ) : (
                       <Health
@@ -629,7 +792,7 @@ export default function Home() {
                         privacy={privacy}
                         name={name}
                         onSelect={setSelected}
-                        onAdd={hostedDemo ? undefined : add}
+                        onAdd={readOnly ? undefined : add}
                       />
                     ) : (
                       <Health
@@ -679,6 +842,7 @@ export default function Home() {
               {page === 'Imports' && (
                 <Imports
                   key={mode}
+                  maxBytes={hosted ? 3_000_000 : 8_000_000}
                   state={state}
                   privacy={privacy}
                   request={request}
@@ -699,6 +863,7 @@ export default function Home() {
               {page === 'Tax & income' && <Tax result={result} privacy={privacy} name={name} />}
               {page === 'Settings' && (
                 <SettingsPage
+                  cloud={cloudEnabled && mode === 'real'}
                   state={state}
                   mode={mode}
                   privacy={privacy}
@@ -709,9 +874,10 @@ export default function Home() {
           )}
         </div>
         <footer>
-          <span>MoneyMania · Local-first portfolio workbench</span>
+          <span>MoneyMania · Portfolio workbench</span>
           <span>
-            {mode === 'sample' ? 'Sample data' : 'Real ledger'} · {state.members.length} member
+            {mode === 'sample' ? 'Sample data' : cloudEnabled ? 'Cloud ledger' : 'Real ledger'} ·{' '}
+            {state.members.length} member
             {state.members.length === 1 ? '' : 's'}
           </span>
         </footer>
@@ -724,11 +890,11 @@ export default function Home() {
           name={name}
           request={request}
           busy={busy}
-          readOnly={hostedDemo}
+          readOnly={readOnly}
           close={closeHolding}
         />
       )}
-      {form && !hostedDemo && (
+      {form && !readOnly && (
         <EntryDialog
           key={form}
           form={form}

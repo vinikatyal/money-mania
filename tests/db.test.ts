@@ -3,7 +3,18 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { database, snapshot, addMember, commitCsv, undoBatch, reverse } from '../lib/db.ts';
+import {
+  database,
+  snapshot,
+  addMember,
+  commitCsv,
+  undoBatch,
+  reverse,
+  openCloudLedger,
+  dumpCloudLedger,
+  upsertQuote,
+  addBalance,
+} from '../lib/db.ts';
 test('SQLite persists entries, reverses imports, prevents mutation, isolates sample data', () => {
   const dir = mkdtempSync(join(tmpdir(), 'chavanni-test-'));
   process.env.CHAVANNI_DATA_DIR = dir;
@@ -45,5 +56,46 @@ test('Vercel demo uses read-only in-memory fictional data and denies real portfo
   } finally {
     if (old === undefined) delete process.env.VERCEL;
     else process.env.VERCEL = old;
+  }
+});
+
+test('cloud ledger round trips complete records and preserves immutable reversals', () => {
+  const db = openCloudLedger();
+  let restored: ReturnType<typeof openCloudLedger> | undefined;
+  try {
+    addMember(db, 'Cloud Test', 'ABCDE1234F');
+    const member = snapshot(db).members[0].id;
+    const csv =
+      'account,pan,kind,ticker,name,event_type,trade_date,quantity,price,amount,fees\nBroker,,equity,ABC,ABC,BUY,2024-02-01,10,100,1000,0';
+    commitCsv(db, csv, member, 'test.csv');
+    upsertQuote(db, { symbol: 'ABC', kind: 'equity', date: '2024-02-02', price: 105 });
+    addBalance(db, {
+      member,
+      account: 'Broker',
+      symbol: 'ABC',
+      kind: 'equity',
+      date: '2024-02-02',
+      units: 10,
+    });
+    const original = snapshot(db);
+    restored = openCloudLedger(JSON.parse(JSON.stringify(dumpCloudLedger(db))));
+    assert.deepEqual(snapshot(restored), original);
+    assert.throws(() => commitCsv(restored!, csv, member, 'duplicate.csv'));
+    undoBatch(restored, original.batches[0].id);
+    const roundTrip = openCloudLedger(JSON.parse(JSON.stringify(dumpCloudLedger(restored))));
+    try {
+      assert.equal(snapshot(roundTrip).entries.length, 0);
+      assert.equal(snapshot(roundTrip).batches[0].undone, 1);
+      assert.equal(dumpCloudLedger(roundTrip).tables.entries.length, 1);
+      assert.equal(dumpCloudLedger(roundTrip).tables.reversals.length, 1);
+      assert.throws(() => roundTrip.exec('DELETE FROM entries'));
+      assert.throws(() => roundTrip.exec('DELETE FROM reversals'));
+      assert.throws(() => openCloudLedger({ version: 1, tables: {} }), /missing/);
+    } finally {
+      roundTrip.close();
+    }
+  } finally {
+    restored?.close();
+    db.close();
   }
 });

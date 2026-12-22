@@ -2240,3 +2240,20 @@ footer {
     flex-shrink: 0;
   }
 }
+
+/* Private cloud workspace sign-in */
+.cloud-signin {
+  max-width: 480px;
+  margin: 28px auto;
+}
+.cloud-signin form {
+  display: grid;
+  gap: 16px;
+}
+.cloud-signin .primary {
+  justify-content: center;
+}
+.cloud-signin .footnote {
+  margin: 0;
+  line-height: 1.5;
+}
