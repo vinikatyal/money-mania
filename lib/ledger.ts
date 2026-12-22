@@ -1,0 +1,163 @@
+import {
+  type Entry,
+  type Draft,
+  type Holding,
+  type Gain,
+  type Issue,
+  type Quote,
+  type Kind,
+  eventTypes,
+  kinds,
+  fixed,
+  keyOf,
+  quoteKey,
+  round,
+  isDate,
+  today,
+} from './model.ts';
+const inflows = new Set(['BUY', 'OPENING_LOT', 'CONTRIBUTION', 'SGB_ISSUE']);
+const outflows = new Set(['SELL', 'WITHDRAWAL', 'REDEMPTION']);
+export function validateDraft(input: unknown): Draft {
+  if (!input || typeof input !== 'object') throw Error('Transaction must be an object.');
+  const o = input as Record<string, unknown>;
+  const str = (name: string, max = 200) => {
+    const v = typeof o[name] === 'string' ? (o[name] as string).trim() : '';
+    if (!v || v.length > max) throw Error(`${name} is missing or too long.`);
+    return v;
+  };
+  const num = (name: string, def = 0) => {
+    const raw = o[name];
+    const v = raw === undefined || raw === '' ? def : Number(raw);
+    if ((typeof raw === 'object' && raw !== null) || !Number.isFinite(v) || v < 0 || v > 1e12)
+      throw Error(`Invalid ${name}.`);
+    return v;
+  };
+  const kind = str('kind') as Kind,
+    type = str('type') as Draft['type'],
+    date = str('date');
+  if (!kinds.includes(kind) || !eventTypes.includes(type))
+    throw Error('Unsupported asset or event type.');
+  if (!isDate(date) || date > today())
+    throw Error('Enter a valid date that is not in the future (IST).');
+  let quantity = num('quantity'),
+    price = num('price'),
+    amount = num('amount'),
+    fees = num('fees');
+  if (!amount) amount = round(quantity * price);
+  if (!(amount > 0)) throw Error('Transaction amount must be greater than zero.');
+  if (fixed(kind)) {
+    if (!['OPENING_LOT', 'CONTRIBUTION', 'WITHDRAWAL', 'INTEREST'].includes(type))
+      throw Error('EPF/PPF supports contribution, opening balance, withdrawal and interest.');
+    quantity = amount;
+    price = 1;
+  } else if (inflows.has(type) || outflows.has(type)) {
+    if (quantity <= 0) throw Error('Quantity must be greater than zero.');
+    if (!price) price = amount / quantity;
+    if (Math.abs(quantity * price - amount) > Math.max(1, amount * 0.0001))
+      throw Error('Amount must match quantity × price. Enter fees separately.');
+  }
+  if (outflows.has(type) && fees > amount) throw Error('Fees cannot exceed sale proceeds.');
+  return {
+    member: str('member', 80),
+    account: str('account'),
+    kind,
+    symbol: str('symbol', 80).toUpperCase(),
+    name: str('name'),
+    date,
+    type,
+    quantity,
+    price,
+    amount: round(amount),
+    fees: round(fees),
+  };
+}
+export function replay(entries: Entry[], quotes: Quote[], asOf = '9999-12-31') {
+  const positions = new Map<string, Holding>(),
+    gains: Gain[] = [],
+    issues: Issue[] = [],
+    income: Entry[] = [];
+  const prices = new Map<string, Quote>();
+  for (const q of quotes.filter((q) => q.date <= asOf).sort((a, b) => a.date.localeCompare(b.date)))
+    prices.set(quoteKey(q.kind, q.symbol), q);
+  const order = (a: Entry, b: Entry) =>
+    a.date.localeCompare(b.date) ||
+    Number(outflows.has(a.type)) - Number(outflows.has(b.type)) ||
+    a.id.localeCompare(b.id);
+  for (const e of [...entries].filter((e) => e.date <= asOf).sort(order)) {
+    const key = keyOf(e);
+    let p = positions.get(key);
+    if (!p) {
+      p = {
+        key,
+        symbol: e.symbol,
+        name: e.name,
+        member: e.member,
+        account: e.account,
+        kind: e.kind,
+        units: 0,
+        cost: 0,
+        price: null,
+        priceDate: null,
+        value: null,
+        gain: null,
+        lots: [],
+      };
+      positions.set(key, p);
+    }
+    if (e.type === 'DIVIDEND' || e.type === 'INTEREST') {
+      income.push(e);
+      if (!(fixed(e.kind) && e.type === 'INTEREST')) continue;
+    }
+    if (inflows.has(e.type) || (fixed(e.kind) && e.type === 'INTEREST')) {
+      p.lots.push({ id: e.id, date: e.date, units: e.quantity, cost: round(e.amount + e.fees) });
+      continue;
+    }
+    if (!outflows.has(e.type)) continue;
+    let remaining = e.quantity;
+    for (const lot of p.lots) {
+      if (remaining < 1e-8) break;
+      if (lot.units < 1e-8) continue;
+      const units = Math.min(lot.units, remaining),
+        cost = round((lot.cost * units) / lot.units),
+        proceeds = round(((e.amount - e.fees) * units) / e.quantity);
+      if (!fixed(e.kind))
+        gains.push({
+          entry: e.id,
+          name: e.name,
+          symbol: e.symbol,
+          kind: e.kind,
+          member: e.member,
+          date: e.date,
+          acquired: lot.date,
+          units,
+          proceeds,
+          cost,
+          gain: round(proceeds - cost),
+          days: Math.round((Date.parse(e.date) - Date.parse(lot.date)) / 86400000),
+        });
+      lot.units -= units;
+      lot.cost = round(lot.cost - cost);
+      remaining -= units;
+    }
+    if (remaining > 1e-7)
+      issues.push({
+        entry: e.id,
+        name: e.name,
+        reason: 'Disposal units have no recorded acquisition; gains excluded for unmatched units.',
+        units: remaining,
+        member: e.member,
+        kind: e.kind,
+      });
+    p.lots = p.lots.filter((l) => l.units > 1e-8);
+  }
+  for (const p of positions.values()) {
+    p.units = p.lots.reduce((s, l) => s + l.units, 0);
+    p.cost = round(p.lots.reduce((s, l) => s + l.cost, 0));
+    const q = prices.get(quoteKey(p.kind, p.symbol));
+    p.price = fixed(p.kind) ? 1 : (q?.price ?? null);
+    p.priceDate = fixed(p.kind) ? null : (q?.date ?? null);
+    p.value = p.price === null ? null : round(p.units * p.price);
+    p.gain = p.value === null ? null : round(p.value - p.cost);
+  }
+  return { holdings: [...positions.values()].filter((h) => h.units > 1e-8), gains, issues, income };
+}

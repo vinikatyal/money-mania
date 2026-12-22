@@ -1,0 +1,83 @@
+import { NextRequest, NextResponse } from 'next/server';
+import {
+  database,
+  snapshot,
+  insert,
+  reverse,
+  addMember,
+  upsertQuote,
+  commitCsv,
+  undoBatch,
+  addBalance,
+} from '../../../lib/db';
+import { validateDraft } from '../../../lib/ledger';
+import { previewCsv } from '../../../lib/csv';
+import type { Mode } from '../../../lib/model';
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+function mode(req: NextRequest): Mode {
+  const m = req.nextUrl.searchParams.get('mode');
+  if (m !== 'sample' && m !== 'real') throw Error('Specify sample or real mode.');
+  return m;
+}
+const json = (data: unknown, status = 200) =>
+  NextResponse.json(data, { status, headers: { 'Cache-Control': 'no-store' } });
+export function GET(req: NextRequest) {
+  try {
+    return json(snapshot(database(mode(req))));
+  } catch (e) {
+    return json({ error: (e as Error).message }, 400);
+  }
+}
+export async function POST(req: NextRequest) {
+  try {
+    const origin = req.headers.get('origin');
+    if (origin && new URL(origin).host !== req.headers.get('host'))
+      return json({ error: 'Cross-origin writes are disabled.' }, 403);
+    if (!req.headers.get('content-type')?.includes('application/json'))
+      return json({ error: 'Expected JSON.' }, 415);
+    const raw = await req.text();
+    if (raw.length > 2_100_000) return json({ error: 'Request too large.' }, 413);
+    const body = JSON.parse(raw),
+      db = database(mode(req));
+    switch (body.action) {
+      case 'entry':
+        insert(
+          db,
+          validateDraft(body.entry),
+          null,
+          typeof body.id === 'string' ? body.id : undefined,
+        );
+        break;
+      case 'reverse':
+        reverse(db, String(body.id));
+        break;
+      case 'member':
+        addMember(db, String(body.name), String(body.pan));
+        break;
+      case 'price':
+        upsertQuote(db, body.quote);
+        break;
+      case 'preview': {
+        const s = snapshot(db);
+        return json({
+          preview: previewCsv(String(body.csv), s.members, s.entries, String(body.member)),
+        });
+      }
+      case 'import':
+        commitCsv(db, String(body.csv), String(body.member), String(body.filename));
+        break;
+      case 'undo':
+        undoBatch(db, String(body.id));
+        break;
+      case 'balance':
+        addBalance(db, body.balance);
+        break;
+      default:
+        throw Error('Unknown action.');
+    }
+    return json(snapshot(db));
+  } catch (e) {
+    return json({ error: (e as Error).message }, 400);
+  }
+}

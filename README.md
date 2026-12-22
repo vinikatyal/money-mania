@@ -1,0 +1,71 @@
+# Chavanni Next
+
+A local-first portfolio workbench inspired by the open-source [Chavanni](https://github.com/shantanugoel/chavanni) project. This is a new, deliberately scoped Next.js/TypeScript implementation, not a drop-in replacement for the original Python application's database or full feature set.
+
+## Getting started
+
+Requirements: Node.js 22.13 or later (Node.js 24 LTS recommended) and npm.
+
+```sh
+npm install
+npm run dev
+```
+
+Open [http://localhost:3000](http://localhost:3000). The first visit opens an isolated fictional sample portfolio. Switch to the real workspace to add your own family members and investments.
+
+```sh
+npm run build      # Production build
+npm start          # Serve production build on localhost
+npm run typecheck  # TypeScript checks
+npm test           # Ledger and database regression tests
+npm run format     # Format source code
+npm run format:check
+```
+
+Both launch scripts bind to `127.0.0.1`; do not expose the service to a network without adding authentication and HTTPS. Node's native `node:sqlite` is used, with no Python or external database dependency.
+
+## Project structure
+
+```
+app/
+  api/ledger/route.ts  Local read/write API
+  components/         Dashboard, tables, forms, operational screens
+  globals.css         Responsive light and dark theme
+  layout.tsx          App metadata and layout
+  page.tsx            Workspace shell and navigation
+lib/
+  model.ts            Domain types and formatting helpers
+  ledger.ts           Validation, FIFO matching, portfolio calculations
+  csv.ts              CSV parsing, preview and export
+  db.ts               SQLite schema, transactions and sample seeding
+tests/                Ledger and database regression tests
+```
+
+## Local data and privacy
+
+Separate SQLite WAL databases are created on demand in `data/`:
+
+- `portfolio.sqlite`: real workspace
+- `sample.sqlite`: fictional sample workspace
+
+The `CHAVANNI_DATA_DIR` environment variable can override the database directory. Data and generated build files are ignored by Git. The ledger and reversals are append-only; an import undo creates reversal records rather than deleting entries. JSON exports contain active records and full PANs; they are not complete database backups. For a database backup, stop the running app first, then copy the database and any SQLite sidecar files together to a secure location.
+
+## Available workflows
+
+- Household and per-member/asset-class portfolio views
+- Manual transactions, FIFO open lots, realized gains, and income
+- Manual dated quotes and valuation history (not a calculated investment return)
+- Universal Chavanni CSV preview, duplicate detection, transactional import and undo
+- Manual statement balance reconciliation
+- Data-quality warnings and scoped CSV/JSON export
+- Local privacy masking, appearance controls, and separate sample/real data
+
+## Current limitations and migration
+
+This initial port does **not** support opening the original Python SQLite schema, password-protected CAS PDFs, broker XLSX or depository statement parsers, automatic market-price sync, corporate actions, NPS-specific rules, fund look-through, XIRR/TWR, detailed Indian tax classifications or Schedule 112A, passkeys, encrypted backup/restore, or MCP. Realized gains are matched ledger figures, not filing-ready tax advice. Currency and unit calculations use JavaScript numbers with two-decimal money rounding; verify before relying on them for accounting or tax filings.
+
+To migrate transactions, export compatible universal CSV from the original app, create members with matching PANs, then import and review the results. Verify asset types, acquisition lots and balances before relying on the real portfolio. Quotes and reconciliation balances are separate manual entries.
+
+## Credit
+
+Inspired by Shantanu Goel's MIT-licensed [Chavanni](https://github.com/shantanugoel/chavanni). See `LICENSE`.

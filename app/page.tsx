@@ -1,0 +1,691 @@
+'use client';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  LayoutDashboard,
+  Wallet,
+  ChartPie,
+  ShieldCheck,
+  ArrowDownToLine,
+  GitCompareArrows,
+  ReceiptText,
+  Settings,
+  Plus,
+  ChevronDown,
+  ChevronRight,
+  Eye,
+  EyeOff,
+  Sun,
+  Moon,
+  Menu,
+  X,
+  Database,
+  Landmark,
+  ArrowRight,
+  Clock3,
+  CheckCircle2,
+  AlertCircle,
+  Search,
+  Download,
+  RefreshCw,
+} from 'lucide-react';
+import { type Snapshot, type Kind, type Mode, kinds, kindLabel, today } from '../lib/model';
+import { replay } from '../lib/ledger';
+import { Panel, Empty, Health, HoldingTable, EventTable, fmtMoney, fmtQty } from './components/ui';
+import { Overview, Allocation } from './components/overview';
+import { Imports, Reconcile, Tax, SettingsPage, exportLedger } from './components/operations';
+import { EntryDialog, HoldingDrawer, type FormMode } from './components/dialogs';
+const navigation = [
+  {
+    section: 'PORTFOLIO',
+    items: [
+      { name: 'Overview', icon: LayoutDashboard },
+      { name: 'Holdings', icon: Wallet },
+      { name: 'Allocation', icon: ChartPie },
+      { name: 'Data quality', icon: ShieldCheck },
+    ],
+  },
+  {
+    section: 'OPERATIONS',
+    items: [
+      { name: 'Imports', icon: ArrowDownToLine },
+      { name: 'Reconcile', icon: GitCompareArrows },
+    ],
+  },
+  {
+    section: 'TAX & SYSTEM',
+    items: [
+      { name: 'Tax & income', icon: ReceiptText },
+      { name: 'Settings', icon: Settings },
+    ],
+  },
+];
+const descriptions: Record<string, string> = {
+  Overview: 'Monitor your family’s investments, performance and net holdings.',
+  Holdings: 'Review your positions, acquisition lots and transactions.',
+  Allocation: 'Understand where your portfolio value is concentrated.',
+  'Data quality': 'Review missing valuations and incomplete transaction history.',
+  Imports: 'Preview and commit Chavanni-compatible transaction CSVs.',
+  Reconcile: 'Compare recorded holdings with statement balances.',
+  'Tax & income': 'Review realized FIFO gains and recorded income by financial year.',
+  Settings: 'Manage family members and local portfolio data.',
+};
+const initial: Snapshot = { members: [], entries: [], quotes: [], balances: [], batches: [] };
+export default function Home() {
+  const [mode, setMode] = useState<Mode>('sample'),
+    [ready, setReady] = useState(false),
+    [state, setState] = useState<Snapshot>(initial),
+    [page, setPage] = useState('Overview'),
+    [member, setMember] = useState('all'),
+    [bucket, setBucket] = useState<Kind | 'all'>('all'),
+    [privacy, setPrivacy] = useState(false),
+    [dark, setDark] = useState(false),
+    [loading, setLoading] = useState(true),
+    [busy, setBusy] = useState(false),
+    [error, setError] = useState(''),
+    [toast, setToast] = useState(''),
+    [form, setForm] = useState<FormMode | null>(null),
+    [selected, setSelected] = useState<string | null>(null),
+    [navOpen, setNavOpen] = useState(false),
+    [tab, setTab] = useState('Positions'),
+    [search, setSearch] = useState(''),
+    [refresh, setRefresh] = useState(0);
+  useEffect(() => {
+    setMode(localStorage.getItem('chavanni-mode') === 'real' ? 'real' : 'sample');
+    setDark(localStorage.getItem('chavanni-theme') === 'dark');
+    setReady(true);
+  }, []);
+  useEffect(() => {
+    if (!ready) return;
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+    localStorage.setItem('chavanni-theme', dark ? 'dark' : 'light');
+  }, [dark, ready]);
+  useEffect(() => {
+    if (!ready) return;
+    const controller = new AbortController();
+    setLoading(true);
+    setState(initial);
+    setError('');
+    setSelected(null);
+    setMember('all');
+    setBucket('all');
+    setForm(null);
+    setSearch('');
+    localStorage.setItem('chavanni-mode', mode);
+    fetch(`/api/ledger?mode=${mode}`, { signal: controller.signal, cache: 'no-store' })
+      .then(async (r) => {
+        const body = await r.json();
+        if (!r.ok) throw Error(body.error || 'Unable to load ledger');
+        setState(body);
+      })
+      .catch((e) => {
+        if (e.name !== 'AbortError') setError(e.message);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
+    return () => controller.abort();
+  }, [mode, refresh, ready]);
+  useEffect(() => {
+    if (!toast) return;
+    const timer = setTimeout(() => setToast(''), 4200);
+    return () => clearTimeout(timer);
+  }, [toast]);
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      if (
+        e.key.toLowerCase() === 'p' &&
+        !e.metaKey &&
+        !e.ctrlKey &&
+        !e.altKey &&
+        !(
+          e.target instanceof HTMLElement &&
+          ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)
+        )
+      )
+        setPrivacy((v) => !v);
+    };
+    window.addEventListener('keydown', handler);
+    return () => window.removeEventListener('keydown', handler);
+  }, []);
+  const closeForm = useCallback(() => setForm(null), []),
+    closeHolding = useCallback(() => setSelected(null), []);
+  const scoped = useMemo(
+    () =>
+      state.entries.filter(
+        (e) => (member === 'all' || e.member === member) && (bucket === 'all' || e.kind === bucket),
+      ),
+    [state.entries, member, bucket],
+  );
+  const result = useMemo(() => replay(scoped, state.quotes, today()), [scoped, state.quotes]);
+  const holdings = useMemo(
+      () => [...result.holdings].sort((a, b) => (b.value ?? 0) - (a.value ?? 0)),
+      [result.holdings],
+    ),
+    missing = holdings.filter((h) => h.price === null),
+    stale = holdings.filter(
+      (h) => h.priceDate && Date.parse(today()) - Date.parse(h.priceDate) > 7 * 86400000,
+    ),
+    selectedHolding = holdings.find((h) => h.key === selected);
+  const allQuality = missing.length + stale.length + result.issues.length;
+  const name = (id: string) => state.members.find((m) => m.id === id)?.name || 'Unknown';
+  const filtered = holdings.filter((h) =>
+    [h.name, h.symbol, h.account, name(h.member)]
+      .join(' ')
+      .toLowerCase()
+      .includes(search.toLowerCase()),
+  );
+  const filteredEvents = scoped.filter((e) =>
+    [e.name, e.symbol, e.account, e.type, name(e.member)]
+      .join(' ')
+      .toLowerCase()
+      .includes(search.toLowerCase()),
+  );
+  async function request(body: Record<string, unknown>, success?: string) {
+    setBusy(true);
+    setError('');
+    try {
+      const r = await fetch(`/api/ledger?mode=${mode}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      const data = await r.json();
+      if (!r.ok) throw Error(data.error || 'Request failed.');
+      if (data.members) setState(data);
+      if (success) setToast(success);
+      return data;
+    } catch (e) {
+      setError((e as Error).message);
+      throw e;
+    } finally {
+      setBusy(false);
+    }
+  }
+  function go(next: string) {
+    setPage(next);
+    setSearch('');
+    setNavOpen(false);
+    setSelected(null);
+    setError('');
+  }
+  function add() {
+    setError('');
+    setSelected(null);
+    setForm(state.members.length ? 'entry' : 'member');
+  }
+  function addBalance() {
+    setError('');
+    setForm(state.members.length ? 'balance' : 'member');
+  }
+  function switchMode() {
+    if (busy || loading) return;
+    setMode(mode === 'sample' ? 'real' : 'sample');
+    setToast('');
+    go('Overview');
+  }
+  return (
+    <div className="workspace">
+      <aside className={'sidebar ' + (navOpen ? 'sidebar-open' : '')}>
+        <div className="brand">
+          <div className="brandmark">
+            <Landmark size={23} strokeWidth={2.2} />
+          </div>
+          <div>
+            <span className="brand-name">
+              chavanni<span>.</span>
+            </span>
+            <small>PORTFOLIO WORKBENCH</small>
+          </div>
+          <button
+            className="icon-button close-nav"
+            aria-label="Close menu"
+            onClick={() => setNavOpen(false)}
+          >
+            <X size={18} />
+          </button>
+        </div>
+        <nav>
+          {navigation.map((group) => (
+            <div className="nav-group" key={group.section}>
+              <div className="nav-caption">{group.section}</div>
+              {group.items.map((n) => (
+                <button
+                  key={n.name}
+                  className={'nav-item ' + (page === n.name ? 'active' : '')}
+                  onClick={() => go(n.name)}
+                  aria-current={page === n.name ? 'page' : undefined}
+                >
+                  <n.icon size={19} strokeWidth={1.8} />
+                  <span>{n.name}</span>
+                  {n.name === 'Data quality' && allQuality > 0 && (
+                    <span className="nav-count">{allQuality}</span>
+                  )}
+                </button>
+              ))}
+            </div>
+          ))}
+        </nav>
+        <div className="sidebar-bottom">
+          <div className="db-status">
+            <span className="green-dot" />
+            <div>
+              <b>Local database</b>
+              <small>SQLite · on this device</small>
+            </div>
+            <Database size={17} />
+          </div>
+          <div className="version">
+            Chavanni Next <span>v0.1.0</span>
+          </div>
+        </div>
+      </aside>
+      {navOpen && (
+        <button
+          className="nav-backdrop"
+          aria-label="Close menu"
+          onClick={() => setNavOpen(false)}
+        />
+      )}
+      <main>
+        <header className="topbar">
+          <div className="breadcrumb">
+            <button
+              className="icon-button mobile-menu"
+              aria-label="Open navigation"
+              onClick={() => setNavOpen(true)}
+            >
+              <Menu size={22} />
+            </button>
+            <span className="breadcrumb-root">Workspace</span>
+            <ChevronRight size={15} className="breadcrumb-root" />
+            <b>{page}</b>
+          </div>
+          <div className="header-actions">
+            <button
+              className="icon-button"
+              title="Refresh local ledger"
+              aria-label="Refresh local ledger"
+              disabled={busy || loading}
+              onClick={() => setRefresh((x) => x + 1)}
+            >
+              <RefreshCw size={17} />
+            </button>
+            <button
+              className="icon-button"
+              aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'}
+              title="Toggle appearance"
+              onClick={() => setDark(!dark)}
+            >
+              {dark ? <Sun size={18} /> : <Moon size={18} />}
+            </button>
+            <button
+              className={'icon-button ' + (privacy ? 'pressed' : '')}
+              title="Privacy mode (P)"
+              aria-label="Toggle privacy mode"
+              aria-pressed={privacy}
+              onClick={() => setPrivacy(!privacy)}
+            >
+              {privacy ? <EyeOff size={19} /> : <Eye size={19} />}
+            </button>
+            <div className="header-divider" />
+            <button className="workspace-button" disabled={busy || loading} onClick={switchMode}>
+              <span className={mode === 'sample' ? 'amber-dot' : 'green-dot'} />
+              <span>{mode === 'sample' ? 'Sample workspace' : 'Real workspace'}</span>
+              <ChevronDown size={15} />
+            </button>
+          </div>
+        </header>
+        <div className="content">
+          {mode === 'sample' && (
+            <div className="sample-banner">
+              <span>
+                <AlertCircle size={17} /> Sample portfolio · fictional data only. Your real data
+                remains separate.
+              </span>
+              <button disabled={busy || loading} onClick={switchMode}>
+                Switch to real portfolio <ArrowRight size={16} />
+              </button>
+            </div>
+          )}
+          <div className="page-heading">
+            <div>
+              <h1>{page === 'Overview' ? 'Portfolio overview' : page}</h1>
+              <p>{descriptions[page]}</p>
+            </div>
+            <button className="primary add-button" disabled={loading || busy} onClick={add}>
+              <Plus size={19} /> Add transaction
+            </button>
+          </div>
+          {!['Imports', 'Settings'].includes(page) && (
+            <div className="scopebar">
+              <div className="scopes">
+                <label>
+                  <span>Scope</span>
+                  <select
+                    aria-label="Family scope"
+                    value={member}
+                    onChange={(e) => {
+                      setMember(e.target.value);
+                      setSelected(null);
+                    }}
+                  >
+                    <option value="all">All family members</option>
+                    {state.members.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  <span>Asset class</span>
+                  <select
+                    aria-label="Asset class"
+                    value={bucket}
+                    onChange={(e) => {
+                      setBucket(e.target.value as Kind | 'all');
+                      setSelected(null);
+                    }}
+                  >
+                    <option value="all">All assets</option>
+                    {kinds.map((k) => (
+                      <option key={k} value={k}>
+                        {kindLabel[k]}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+              <span className="as-of">
+                <Clock3 size={15} /> As of{' '}
+                {new Date(today() + 'T00:00:00Z').toLocaleDateString('en-IN', {
+                  day: 'numeric',
+                  month: 'short',
+                  year: 'numeric',
+                  timeZone: 'UTC',
+                })}
+              </span>
+            </div>
+          )}
+          {error && !form && !selectedHolding && (
+            <div className="error" role="alert">
+              <AlertCircle size={18} />
+              <span>{error}</span>
+              <button
+                className="icon-button"
+                aria-label="Dismiss error"
+                onClick={() => setError('')}
+              >
+                <X size={16} />
+              </button>
+            </div>
+          )}
+          {loading ? (
+            <div className="loading">
+              <div className="spinner" /> Loading local ledger…
+            </div>
+          ) : (
+            <>
+              {page === 'Overview' && (
+                <Overview
+                  entries={scoped}
+                  quotes={state.quotes}
+                  result={result}
+                  holdings={holdings}
+                  privacy={privacy}
+                  dark={dark}
+                  name={name}
+                  go={go}
+                  select={setSelected}
+                  add={add}
+                />
+              )}
+              {page === 'Holdings' && (
+                <Panel
+                  title="Investment ledger"
+                  description={`${holdings.length} open positions · ${scoped.length} active transactions`}
+                  action={
+                    <button className="secondary" onClick={() => exportLedger(state, scoped)}>
+                      <Download size={16} /> Export CSV
+                    </button>
+                  }
+                >
+                  <div className="table-toolbar">
+                    <div className="tabs">
+                      {['Positions', 'Open lots', 'Ledger events'].map((t) => (
+                        <button
+                          key={t}
+                          className={t === tab ? 'selected' : ''}
+                          onClick={() => setTab(t)}
+                        >
+                          {t}
+                        </button>
+                      ))}
+                    </div>
+                    <div className="search-field">
+                      <Search size={17} />
+                      <input
+                        aria-label="Search holdings"
+                        placeholder="Search holdings…"
+                        value={search}
+                        onChange={(e) => setSearch(e.target.value)}
+                      />
+                    </div>
+                  </div>
+                  {tab === 'Positions' ? (
+                    <HoldingTable
+                      holdings={filtered}
+                      privacy={privacy}
+                      name={name}
+                      onSelect={setSelected}
+                      onAdd={add}
+                    />
+                  ) : tab === 'Ledger events' ? (
+                    <EventTable
+                      entries={filteredEvents}
+                      privacy={privacy}
+                      name={name}
+                      reverse={(id) => {
+                        if (
+                          confirm(
+                            'Reverse this transaction? The original entry will remain in the audit ledger.',
+                          )
+                        )
+                          request({ action: 'reverse', id }, 'Transaction reversed').catch(
+                            () => {},
+                          );
+                      }}
+                    />
+                  ) : (
+                    <div className="table-scroll">
+                      <table>
+                        <thead>
+                          <tr>
+                            <th>Holding</th>
+                            <th>Owner</th>
+                            <th>Acquired</th>
+                            <th className="num">Open units</th>
+                            <th className="num">Cost basis</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {filtered.flatMap((h) =>
+                            h.lots.map((l) => (
+                              <tr key={l.id}>
+                                <td>
+                                  <b>{h.name}</b>
+                                  <small>{h.account}</small>
+                                </td>
+                                <td>{name(h.member)}</td>
+                                <td>{l.date}</td>
+                                <td className="num">{fmtQty(l.units, privacy)}</td>
+                                <td className="num">{fmtMoney(l.cost, privacy)}</td>
+                              </tr>
+                            )),
+                          )}
+                        </tbody>
+                      </table>
+                      {!filtered.length && <Empty text="No open lots." />}
+                    </div>
+                  )}
+                </Panel>
+              )}
+              {page === 'Allocation' && <Allocation holdings={holdings} privacy={privacy} />}
+              {page === 'Data quality' && (
+                <>
+                  <Panel
+                    title="Missing valuations"
+                    description="Excluded from market value and unrealized gain totals."
+                  >
+                    {missing.length ? (
+                      <HoldingTable
+                        holdings={missing}
+                        privacy={privacy}
+                        name={name}
+                        onSelect={setSelected}
+                        onAdd={add}
+                      />
+                    ) : (
+                      <Health
+                        good
+                        title="All holdings have a valuation"
+                        description="Every open position is priced or has a recorded balance."
+                      />
+                    )}
+                  </Panel>
+                  <Panel
+                    title="Stale quotes"
+                    description="Recorded prices more than seven days old. Quote updates are manual."
+                  >
+                    {stale.length ? (
+                      <HoldingTable
+                        holdings={stale}
+                        privacy={privacy}
+                        name={name}
+                        onSelect={setSelected}
+                        onAdd={add}
+                      />
+                    ) : (
+                      <Health
+                        good
+                        title="No stale quotes"
+                        description="No dated prices older than seven days."
+                      />
+                    )}
+                  </Panel>
+                  <Panel
+                    title="Incomplete disposals"
+                    description="Unmatched disposal units are excluded from realized gains."
+                  >
+                    {result.issues.length ? (
+                      <div className="table-scroll">
+                        <table>
+                          <thead>
+                            <tr>
+                              <th>Asset</th>
+                              <th>Owner</th>
+                              <th>Unmatched units</th>
+                              <th>Issue</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {result.issues.map((i, j) => (
+                              <tr key={j}>
+                                <td>{i.name}</td>
+                                <td>{name(i.member)}</td>
+                                <td>{fmtQty(i.units, privacy)}</td>
+                                <td>{i.reason}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    ) : (
+                      <Health
+                        good
+                        title="No unmatched disposals"
+                        description="Recorded acquisitions cover all recorded disposal units."
+                      />
+                    )}
+                  </Panel>
+                </>
+              )}
+              {page === 'Imports' && (
+                <Imports
+                  key={mode}
+                  state={state}
+                  privacy={privacy}
+                  request={request}
+                  busy={busy}
+                  onMember={() => setForm('member')}
+                />
+              )}
+              {page === 'Reconcile' && (
+                <Reconcile
+                  state={state}
+                  member={member}
+                  bucket={bucket}
+                  privacy={privacy}
+                  name={name}
+                  onAdd={addBalance}
+                />
+              )}
+              {page === 'Tax & income' && <Tax result={result} privacy={privacy} name={name} />}
+              {page === 'Settings' && (
+                <SettingsPage
+                  state={state}
+                  mode={mode}
+                  privacy={privacy}
+                  onMember={() => setForm('member')}
+                />
+              )}
+            </>
+          )}
+        </div>
+        <footer>
+          <span>Chavanni Next · Local-first portfolio workbench</span>
+          <span>
+            {mode === 'sample' ? 'Sample data' : 'Real ledger'} · {state.members.length} member
+            {state.members.length === 1 ? '' : 's'}
+          </span>
+        </footer>
+      </main>
+      {selectedHolding && (
+        <HoldingDrawer
+          key={selectedHolding.key}
+          holding={selectedHolding}
+          privacy={privacy}
+          name={name}
+          request={request}
+          busy={busy}
+          close={closeHolding}
+        />
+      )}
+      {form && (
+        <EntryDialog
+          key={form}
+          form={form}
+          state={state}
+          mode={mode}
+          member={member}
+          request={request}
+          busy={busy}
+          close={closeForm}
+        />
+      )}
+      {toast && (
+        <div className="toast" role="status">
+          <CheckCircle2 size={19} />
+          {toast}
+          <button
+            aria-label="Dismiss notification"
+            className="icon-button"
+            onClick={() => setToast('')}
+          >
+            <X size={16} />
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
