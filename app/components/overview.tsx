@@ -94,7 +94,7 @@ export function Overview({
       label: 'Invested cost',
       value: cost,
       icon: Wallet,
-      note: `${holdings.length} open positions`,
+      note: 'Cost of open positions',
       tone: 'normal',
       color: 'sky',
     },

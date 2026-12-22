@@ -338,7 +338,7 @@ export default function Home() {
             </button>
             <button
               className="secondary vault-demo"
-              disabled={busy || vaultBusy || (loading && vaultKnown !== null)}
+              disabled={busy || vaultBusy || loading}
               onClick={switchMode}
             >
               View demo <ArrowRight size={16} />

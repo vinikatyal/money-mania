@@ -133,7 +133,7 @@ body {
 .topbar {
   background: var(--bg);
   border-bottom: 1px solid var(--border);
-  height: 72px;
+  height: 64px;
   padding: 0 32px;
 }
 .breadcrumb b {
@@ -169,8 +169,8 @@ body {
 }
 .content {
   max-width: 1510px;
-  padding: 24px 32px 40px;
-  gap: 22px;
+  padding: 20px 32px 40px;
+  gap: 18px;
 }
 .page-heading h1 {
   font-size: 36px;
@@ -186,7 +186,7 @@ body {
   border: 0;
   border-radius: 14px;
   background: var(--soft-blue);
-  padding: 10px 15px;
+  padding: 7px 15px;
   font-size: 12px;
 }
 .sample-banner button {
@@ -197,7 +197,7 @@ body {
 }
 .scopes label {
   border-radius: 14px;
-  padding: 7px 10px 7px 13px;
+  padding: 5px 10px 5px 13px;
 }
 .scopebar {
   flex-wrap: wrap;
@@ -217,8 +217,8 @@ body {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 23px 24px 19px;
+  gap: 8px;
+  padding: 19px 22px 15px;
   background: var(--balance);
   color: var(--balance-ink);
   border-radius: 24px;
@@ -238,8 +238,8 @@ body {
   line-height: 1.3;
 }
 .balance-icon {
-  width: 44px;
-  height: 44px;
+  width: 38px;
+  height: 38px;
   display: grid;
   place-items: center;
   background: #ffffff60;
@@ -278,7 +278,7 @@ body {
   gap: 8px;
   font-size: 11px;
   margin-top: auto;
-  padding-top: 14px;
+  padding-top: 9px;
   border-top: 1px solid #243e2824;
 }
 .balance-link {
@@ -289,12 +289,13 @@ body {
   font-size: 12px;
   font-weight: 650;
   color: inherit;
-  min-height: 36px;
+  min-height: 32px;
 }
 .balance-link:hover {
   text-decoration: underline;
 }
 .summary-card {
+  align-items: stretch;
   color: var(--tile-ink);
   padding: 20px;
   display: flex;
@@ -676,7 +677,7 @@ select,
     padding: 16px;
   }
   .balance-card {
-    padding: 20px;
+    padding: 18px;
   }
   .summary-card-top {
     align-items: flex-start;
@@ -906,5 +907,30 @@ select,
   }
   .vault-brand .brand-name {
     font-size: 16px;
+  }
+}
+
+.panel > .error {
+  margin-inline: 0;
+}
+.balance-top h2 {
+  margin: 0;
+}
+.summary-card-top {
+  width: 100%;
+}
+.summary-card-top > span {
+  text-align: left;
+}
+@media (max-width: 520px) {
+  .balance-card {
+    gap: 9px;
+    min-height: 0;
+  }
+  .balance-bottom {
+    padding-top: 9px;
+  }
+  .summary-card {
+    align-items: stretch;
   }
 }
