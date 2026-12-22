@@ -429,7 +429,272 @@ export function parseDpc9(text: string, state: Snapshot, options: ImportOptions)
 
 const NUMBER = '(?:\\(?-?\\d[\\d,]*(?:\\.\\d+)?\\)?)';
 const numTail = new RegExp(`^(.*?)\\s+(${NUMBER})\\s+(${NUMBER})\\s+(${NUMBER})\\s+(${NUMBER})$`);
-export function parseCasLines(lines: string[], state: Snapshot, options: ImportOptions): Statement {
+export type PdfTextRow = { y: number; cells: { x: number; s: string; w: number }[] };
+
+/** Read modern NSDL e-CAS tables by their physical columns, not a generic numeric suffix. */
+function parseNsdlPages(
+  pages: PdfTextRow[][],
+  state: Snapshot,
+  options: ImportOptions,
+  date: string,
+  documentPan?: string,
+): Statement | null {
+  const rows: StatementRow[] = [];
+  const warnings = new Set([
+    'NSDL holdings are reported balances, not acquisition lots. Import earlier detailed statements or broker tradebooks for complete cost and tax history.',
+  ]);
+  type Layout = 'equity' | 'bond' | 'cdsl' | 'folio' | 'trade';
+  let layout: Layout | null = null;
+  let account = '';
+  let scheme: { symbol: string; account: string; name: string } | null = null;
+  let recognized = false;
+  let row = 0;
+  const text = (r: PdfTextRow) => r.cells.map((c) => c.s).join(' ');
+  // Header-defined columns: numeric cells must be wholly on the right of
+  // the description column. Exact column counts prevent shifted/partial rows
+  // from being interpreted as units or market prices.
+  let numbersFrom = 0;
+  const numbers = (r: PdfTextRow) =>
+    r.cells.filter((c) => c.x + c.w / 2 >= numbersFrom && N.test(c.s));
+  const nameFrom = (r: PdfTextRow) =>
+    r.cells
+      .filter((c) => c.x + c.w / 2 < numbersFrom && !ISIN.test(c.s))
+      .map((c) => c.s)
+      .join(' ')
+      .trim();
+  const reject = (id: string, error: unknown) =>
+    rows.push({ ...status(row, (error as Error).message, 'skipped'), label: id });
+  const member = () => memberFor(state, options, documentPan);
+
+  for (const page of pages) {
+    let preceding: PdfTextRow | undefined;
+    for (const line of page) {
+      row++;
+      const s = text(line);
+      const dp = s.match(/DP\s*ID\s*:?\s*(IN\d{6}|\d{8})\s*Client\s*ID\s*:?\s*(\d{8})\b/i);
+      if (dp) {
+        account = `Demat ${dp[1].toUpperCase()}${dp[2]}`;
+        layout = null;
+        continue;
+      }
+      const header = /^ISIN\b/i.test(s);
+      if (header && /Folio No\.?/i.test(s) && /Current NAV/i.test(s) && /Current Value/i.test(s)) {
+        layout = 'folio';
+      } else if (
+        header &&
+        /Current Bal\.?/i.test(s) &&
+        /Safekeep Bal\.?/i.test(s) &&
+        /Market Price/i.test(s)
+      ) {
+        layout = 'cdsl';
+      } else if (
+        header &&
+        /Coupon Rate/i.test(s) &&
+        /Maturity/i.test(s) &&
+        /Market Price/i.test(s)
+      ) {
+        layout = 'bond';
+      } else if (
+        header &&
+        /Company Name/i.test(s) &&
+        /Face Value/i.test(s) &&
+        /No\. of/i.test(s) &&
+        /Market/i.test(s)
+      ) {
+        layout = 'equity';
+      } else if (
+        /^Date\s+Transaction Details\b/i.test(s) &&
+        /Stamp Duty/i.test(s) &&
+        /NAV/i.test(s) &&
+        /Price/i.test(s)
+      ) {
+        layout = 'trade';
+      } else if (
+        /^(?:Sub[ -]?Total|Grand Total|Total Holdings|Mutual Funds Transaction Statement|Your Account$|About NSDL)/i.test(
+          s,
+        )
+      ) {
+        layout = null;
+        continue;
+      } else {
+        if (!layout) continue;
+        if (layout === 'trade') {
+          const isin = s.match(ISIN)?.[0];
+          const folio = s.match(/Folio\s*No\.?\s*[-:]\s*([\d/-]+(?:\s*\/\s*\d+)?)/i)?.[1];
+          if (isin && folio) {
+            scheme = {
+              symbol: isin,
+              account: `Folio ${folio.replace(/\s/g, '')}`,
+              name:
+                s
+                  .split(/\bISIN\s*[-:]/i)[0]
+                  .trim()
+                  .slice(0, 200) || isin,
+            };
+            continue;
+          }
+          const txDate = s.match(new RegExp(`^(${DATE.source})\s+`))?.[1];
+          if (!txDate || !scheme) continue;
+          try {
+            const values = numbers(line);
+            if (values.length !== 5)
+              throw Error('Unrecognized NSDL mutual fund transaction columns.');
+            const [amount, fee, nav, price, signedUnits] = values.map((c) => numeric(c.s));
+            const desc = line.cells
+              .filter((c) => c.x + c.w / 2 < numbersFrom)
+              .map((c) => c.s)
+              .join(' ');
+            if (/reversal|bonus|merger|split|segregat|transmission|dividend|IDCW/i.test(desc))
+              throw Error('Corporate action or non-trade requires manual review.');
+            const buy = /purchase|investment|SIP|switch[ -]?in|allotment/i.test(desc);
+            const sell = /redemption|switch[ -]?out|withdrawal/i.test(desc);
+            if (
+              buy === sell ||
+              (buy && signedUnits <= 0) ||
+              (sell && signedUnits === 0) ||
+              fee < 0 ||
+              nav <= 0 ||
+              price <= 0
+            )
+              throw Error('Unrecognized NSDL mutual fund trade direction or price.');
+            const quantity = Math.abs(signedUnits);
+            // NSDL lists gross trade amount and stamp duty separately. The
+            // execution price, not the NAV or closing balance, establishes cost.
+            const gross = Math.abs(amount);
+            if (Math.abs(gross - quantity * price) > Math.max(1, gross * 0.0001))
+              throw Error('NSDL transaction amount and units × price do not reconcile.');
+            rows.push(
+              transaction(row, {
+                member: member(),
+                account: scheme.account,
+                kind: 'mutual_fund',
+                symbol: scheme.symbol,
+                name: scheme.name,
+                date: dateOf(txDate),
+                type: buy ? 'BUY' : 'SELL',
+                quantity,
+                price,
+                amount: gross,
+                fees: fee,
+              }),
+            );
+          } catch (e) {
+            reject(scheme.symbol, e);
+          }
+          continue;
+        }
+        const isin = line.cells.find((c) => /^IN[A-Z0-9]{10}$/.test(c.s))?.s;
+        if (!isin) {
+          preceding = line;
+          continue;
+        }
+        try {
+          // Bond ISINs can be vertically centered on the line *after* the
+          // numeric columns. Use only the immediately preceding line and
+          // require the bond's explicit maturity date.
+          let source = line;
+          if (
+            layout === 'bond' &&
+            numbers(line).length === 0 &&
+            preceding &&
+            DATE.test(text(preceding)) &&
+            Math.abs(preceding.y - line.y) < 14
+          )
+            source = preceding;
+          preceding = undefined;
+          const all = numbers(source);
+          const count = { equity: 4, bond: 4, cdsl: 5, folio: 7 }[layout];
+          if (all.length !== count)
+            throw Error('NSDL holding columns could not be identified unambiguously.');
+          const vals = all.map((c) => numeric(c.s));
+          const label = nameFrom(source) || isin;
+          let units: number, price: number, market: number;
+          let holdingAccount = account;
+          let kind = assetKind(isin, label);
+          if (layout === 'folio') {
+            if (!/^\d+(?:[-/]\d+)*$/.test(all[0].s)) throw Error('Unreadable mutual fund folio.');
+            holdingAccount = `Folio ${all[0].s}`;
+            [, units, , , price, market] = vals;
+            kind = 'mutual_fund';
+          } else if (layout === 'equity') {
+            [, units, price, market] = vals;
+          } else if (layout === 'bond') {
+            [units, , price, market] = vals;
+            kind = kind === 'sgb' ? 'sgb' : 'custom';
+          } else {
+            // Current balance is the total. Free, locked, pledged and other
+            // sub-balances appear on continuation lines and are not added.
+            [units, , , price, market] = vals;
+          }
+          if (!holdingAccount) throw Error('Missing NSDL DP ID and client ID.');
+          if (
+            units < 0 ||
+            price < 0 ||
+            market < 0 ||
+            Math.abs(units * price - market) > Math.max(2, market * 0.005)
+          )
+            throw Error('Reported NSDL units, price and market value do not reconcile.');
+          rows.push(
+            balanceRow(
+              row,
+              {
+                member: member(),
+                account: holdingAccount,
+                kind,
+                symbol: isin,
+                date,
+                units,
+              },
+              label,
+              price,
+            ),
+          );
+        } catch (e) {
+          reject(isin, e);
+        }
+        continue;
+      }
+      recognized = true;
+      preceding = undefined;
+      // Locate the leftmost numeric column using the actual header cell.
+      const first = line.cells.find((c) =>
+        (layout === 'folio'
+          ? /Folio No/i
+          : layout === 'cdsl'
+            ? /Current Bal/i
+            : layout === 'bond'
+              ? /No\. of/i
+              : layout === 'trade'
+                ? /^Amount$/i
+                : /Face Value/i
+        ).test(c.s),
+      );
+      if (!first) {
+        layout = null;
+        continue;
+      }
+      const previous = line.cells[line.cells.indexOf(first) - 1];
+      numbersFrom = previous ? (previous.x + previous.w + first.x) / 2 : first.x;
+    }
+  }
+  if (!recognized) return null;
+  if (!rows.some((r) => r.status === 'new'))
+    throw Error(
+      'NSDL CAS tables were recognized, but no rows passed validation. Check the statement date, selected family member and supported table columns.',
+    );
+  // Account and folio IDs are authoritative for multi-account statements.
+  if (options.account?.trim())
+    warnings.add(
+      'NSDL uses the DP/client IDs and individual folio numbers printed in the statement; the optional account override is ignored.',
+    );
+  return { format: 'NSDL e-CAS', rows, warnings: [...warnings] };
+}
+export function parseCasLines(
+  lines: string[],
+  state: Snapshot,
+  options: ImportOptions,
+  pages?: PdfTextRow[][],
+): Statement {
   const content = lines.join('\n');
   const mf = /CAMS|KFINTECH|KARVY|Folio No|Folio Number/i.test(content);
   const demat = /NSDL|CDSL|DEMAT ACCOUNT/i.test(content);
@@ -463,6 +728,10 @@ export function parseCasLines(lines: string[], state: Snapshot, options: ImportO
   try {
     date = dateOf(period?.[2] || asOn?.[1] || '');
   } catch {}
+  if (pages && /NSDL|National Securities Depository/i.test(content)) {
+    const nsdl = parseNsdlPages(pages, state, options, date, documentPan);
+    if (nsdl) return nsdl;
+  }
   let lastTrade: StatementRow | undefined;
   function flush() {
     if (!symbol) return;
@@ -702,7 +971,9 @@ export function parseCasLines(lines: string[], state: Snapshot, options: ImportO
   }
   if (!rows.length)
     throw Error(
-      'No readable statement rows. Use a detailed text-based CAMS/KFintech CAS or a supported CDSL export. Scanned or unfamiliar layouts are not supported.',
+      demat
+        ? 'No readable NSDL/CDSL holding rows. The PDF opened, but its table layout was not recognized. Choose a text-based holdings statement or a supported depository export.'
+        : 'No readable mutual fund rows. Use a detailed text-based CAMS/KFintech CAS. Scanned or unfamiliar layouts are not supported.',
     );
   return {
     format: mf ? (summary ? 'Mutual fund summary CAS' : 'Mutual fund detailed CAS') : 'Demat CAS',

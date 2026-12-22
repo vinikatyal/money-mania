@@ -3,6 +3,7 @@ import {
   parseDelimited,
   parseTradebook,
   type ImportOptions,
+  type PdfTextRow,
   type Statement,
 } from './statements.ts';
 import type { Snapshot } from './model.ts';
@@ -25,10 +26,11 @@ export async function parseStatement(
       if (doc.numPages > 150)
         throw Error('PDF has more than 150 pages. Split the statement before importing.');
       const lines: string[] = [];
+      const pages: PdfTextRow[][] = [];
       for (let p = 1; p <= doc.numPages; p++) {
         const page = await doc.getPage(p),
           text = await page.getTextContent();
-        const groups: { y: number; cells: { x: number; s: string }[] }[] = [];
+        const groups: PdfTextRow[] = [];
         for (const item of text.items) {
           if (!('str' in item) || !item.str.trim()) continue;
           const [, , , , x, y] = item.transform;
@@ -37,9 +39,11 @@ export async function parseStatement(
             g = { y, cells: [] };
             groups.push(g);
           }
-          g.cells.push({ x, s: item.str.trim() });
+          g.cells.push({ x, s: item.str.trim(), w: item.width });
         }
-        for (const g of groups.sort((a, b) => b.y - a.y))
+        groups.sort((a, b) => b.y - a.y);
+        pages.push(groups);
+        for (const g of groups)
           lines.push(
             g.cells
               .sort((a, b) => a.x - b.x)
@@ -49,7 +53,7 @@ export async function parseStatement(
         if (lines.length > 30000) throw Error('Statement contains too many lines.');
         page.cleanup();
       }
-      return parseCasLines(lines, state, options);
+      return parseCasLines(lines, state, options, pages);
     } catch (e) {
       if ((e as Error).name === 'PasswordException')
         throw Error(
