@@ -70,19 +70,41 @@ If a previous version already stored financial data in a remote database, removi
 
 ## Project structure
 
+```text
+app/
+  (workspace)/       Route pages and the persistent workspace layout
+  styles/            Base CSS and Moniq theme tokens
+  layout.tsx         Public metadata, structured data, and document shell
+  manifest.ts        App identity and home-screen icons
+  robots.ts          Environment-aware crawler policy
+  sitemap.ts         Public root URL
+components/
+  brand/             Moniq logo
+  layout/            Sidebar, header, scopes, and workspace shell
+  ui/                Shared controls, tables, chart, and accessible dialog frame
+features/
+  workspace/         Shared provider, controller, navigation, and overlays
+  vault/             Vault access screen and idle-lock behavior
+  portfolio/         Overview, holdings, allocation, and derived portfolio state
+  transactions/      Transaction history, entry dialog, and CSV export
+  imports/           Statement selection, preview, and import
+  reconciliation/    Statement-to-ledger balance comparison
+  reports/           Data health and gains/income
+  settings/          Family members, backups, and settings
+lib/
+  domain/            Models, FIFO calculations, browser ledger, sample records
+  statements/        CSV/PDF/XLSX parsing and browser/Node file adapters
+  storage/           IndexedDB and active vault-session persistence
+  security/          Encryption and CSP/idle-timeout policy
+  seo/               Public site identity and URL configuration
+  utils/             Formatting, download, keyboard, and browser preferences
+  legacy/            SQLite migration support (not imported by the app)
+scripts/             PDF assets, brand assets, and offline ledger migration
+tests/               Domain, parsing, vault, routes, privacy, and SEO checks
+docs/                Architecture and design guidance
 ```
-app/                         Browser dashboard and private vault UI
-lib/browser-ledger.ts        Browser-safe ledger validation and operations
-lib/browser-store.ts         IndexedDB persistence and local import dispatch
-lib/vault-crypto.ts          Web Crypto encryption and key derivation
-lib/browser-statement-files.ts  Local PDF worker and document parsing
-lib/statement-file-core.ts   Shared PDF, XLSX and text parser
-lib/model.ts                 Domain types
-lib/ledger.ts                FIFO calculations and validation
-lib/db.ts                    Legacy SQLite migration and regression support only
-scripts/                     Local asset preparation and offline SQLite export
-tests/                       Ledger, format, privacy and encryption tests
-```
+
+See [the architecture guide](docs/architecture.md) for boundaries, routes, and how to add a feature. The workspace layout preserves the unlocked vault and shared filters across client navigation; each route has its own view and metadata. Storage names and encrypted backup formats remain compatible with existing vaults.
 
 ## Supported workflows
 
@@ -102,3 +124,9 @@ The original Python SQLite schema, automatic market-price sync, corporate action
 ## Credit
 
 Inspired by Shantanu Goel's MIT-licensed [Chavanni](https://github.com/shantanugoel/chavanni).
+
+## Search and brand assets
+
+Set `SITE_URL` to your public origin (for example `https://your-domain.com`) before the production build. This configures canonical and social URLs and the root sitemap entry. Without it, and on Vercel preview deployments, robots metadata disables indexing. For other staging hosts, omit `SITE_URL`. Robots directives are discovery controls, not access control.
+
+Moniq includes SVG/ICO favicons, an Apple touch icon, Android home-screen icons, a web app manifest, and a 1200 × 630 social preview. Regenerate assets from `app/icon.svg` using `npm run assets:brand`. The manifest supplies app branding; no offline service worker is installed. Social metadata describes the product and never includes vault records. The public root is the only sitemap entry. Dashboard subpages have their own URLs and use `noindex` metadata.

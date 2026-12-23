@@ -4,8 +4,8 @@ import {
   contentSecurityPolicy,
   createCspNonce,
   VAULT_IDLE_TIMEOUT_MS,
-} from '../lib/security-policy.ts';
-import { csvString, readCsv } from '../lib/csv.ts';
+} from '../lib/security/security-policy.ts';
+import { csvString, readCsv } from '../lib/statements/csv.ts';
 
 test('production CSP authorizes only nonce-bearing scripts and blocks native forms', () => {
   const nonce = createCspNonce();

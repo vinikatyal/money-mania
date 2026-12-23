@@ -14,7 +14,7 @@ import {
   dumpLedgerDump,
   upsertQuote,
   addBalance,
-} from '../lib/db.ts';
+} from '../lib/legacy/db.ts';
 test('SQLite persists entries, reverses imports, prevents mutation, isolates sample data', () => {
   const dir = mkdtempSync(join(tmpdir(), 'chavanni-test-'));
   process.env.CHAVANNI_DATA_DIR = dir;

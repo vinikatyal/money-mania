@@ -7,9 +7,9 @@ import {
   ledgerSnapshot,
   sampleLedger,
   validateLedger,
-} from '../lib/browser-ledger.ts';
-import { deriveVaultKey, encryptLedger, decryptLedger } from '../lib/vault-crypto.ts';
-import { parseCasLines } from '../lib/statements.ts';
+} from '../lib/domain/browser-ledger.ts';
+import { deriveVaultKey, encryptLedger, decryptLedger } from '../lib/security/vault-crypto.ts';
+import { parseCasLines } from '../lib/statements/statements.ts';
 
 test('browser ledger records members, trades, statement reversals, quotes and balances', () => {
   const l = emptyLedger();

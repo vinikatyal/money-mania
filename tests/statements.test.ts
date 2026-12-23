@@ -10,10 +10,10 @@ import {
   parseDelimited,
   classifyStatement,
   type PdfTextRow,
-} from '../lib/statements.ts';
-import { parseStatementFile } from '../lib/statement-files.ts';
-import { database, addMember, snapshot, commitStatement, undoBatch } from '../lib/db.ts';
-import type { Snapshot } from '../lib/model.ts';
+} from '../lib/statements/statements.ts';
+import { parseStatementFile } from '../lib/statements/statement-files.ts';
+import { database, addMember, snapshot, commitStatement, undoBatch } from '../lib/legacy/db.ts';
+import type { Snapshot } from '../lib/domain/model.ts';
 const state: Snapshot = {
   members: [{ id: 'm', name: 'Test', pan: 'ABCDE1234F' }],
   entries: [],

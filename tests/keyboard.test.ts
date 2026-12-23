@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { isPrivacyShortcut } from '../lib/keyboard.ts';
+import { isPrivacyShortcut } from '../lib/utils/keyboard.ts';
 
 test('privacy shortcut ignores incomplete, composing, repeated and editing events', () => {
   assert.equal(isPrivacyShortcut({}, false), false);

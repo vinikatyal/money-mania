@@ -2,7 +2,7 @@
 import { DatabaseSync } from 'node:sqlite';
 import { writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { dumpLedgerDump } from '../lib/db.ts';
+import { dumpLedgerDump } from '../lib/legacy/db.ts';
 const output = process.argv[2];
 if (!output) {
   console.error(

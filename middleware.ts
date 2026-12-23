@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { contentSecurityPolicy, createCspNonce } from './lib/security-policy';
+import { contentSecurityPolicy, createCspNonce } from './lib/security/security-policy';
 
 export function middleware(request: NextRequest) {
   const nonce = createCspNonce();
@@ -15,5 +15,7 @@ export function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/((?!_next/static|_next/image|pdfjs/|favicon.ico).*)'],
+  matcher: [
+    '/((?!_next/static|_next/image|pdfjs/|icons/|favicon.ico|icon.svg|apple-icon.png|moniq-social.png|manifest.webmanifest|robots.txt|sitemap.xml).*)',
+  ],
 };

@@ -4,10 +4,10 @@ import {
   rememberVaultSession,
   resumeVaultSession,
   clearVaultSession,
-} from '../lib/vault-session.ts';
-import { deriveVaultKey, encryptLedger, decryptLedger } from '../lib/vault-crypto.ts';
-import { emptyLedger, applyAction } from '../lib/browser-ledger.ts';
-import { VAULT_IDLE_TIMEOUT_MS } from '../lib/security-policy.ts';
+} from '../lib/storage/vault-session.ts';
+import { deriveVaultKey, encryptLedger, decryptLedger } from '../lib/security/vault-crypto.ts';
+import { emptyLedger, applyAction } from '../lib/domain/browser-ledger.ts';
+import { VAULT_IDLE_TIMEOUT_MS } from '../lib/security/security-policy.ts';
 
 // Model the browser's asynchronous structured-clone storage boundary.
 function browserStorage() {

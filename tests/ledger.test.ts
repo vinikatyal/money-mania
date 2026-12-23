@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { replay, validateDraft, portfolioHoldings } from '../lib/ledger.ts';
-import { previewCsv, readCsv } from '../lib/csv.ts';
-import type { Entry, Draft, Quote, Balance } from '../lib/model.ts';
+import { replay, validateDraft, portfolioHoldings } from '../lib/domain/ledger.ts';
+import { previewCsv, readCsv } from '../lib/statements/csv.ts';
+import type { Entry, Draft, Quote, Balance } from '../lib/domain/model.ts';
 const base: Draft = {
   member: 'a',
   account: 'broker',

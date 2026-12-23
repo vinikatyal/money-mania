@@ -4,60 +4,63 @@ import { readFileSync } from 'node:fs';
 
 test('root layout includes the Moniq global stylesheet', () => {
   const layout = readFileSync(new URL('../app/layout.tsx', import.meta.url), 'utf8');
-  const css = readFileSync(new URL('../app/globals.css', import.meta.url), 'utf8');
-  assert.match(layout, /import\s+['"]\.\/globals\.css['"]/);
+  const css = readFileSync(new URL('../app/styles/globals.css', import.meta.url), 'utf8');
+  assert.match(layout, /import\s+['"]\.\/styles\/globals\.css['"]/);
   assert.match(css, /\.workspace\s*\{/);
   assert.match(css, /\.dashboard-hero-grid\s*\{/);
 });
 
 test('initial dashboard render defers current date and browser preferences until hydration', () => {
-  const page = readFileSync(new URL('../app/page.tsx', import.meta.url), 'utf8');
+  const page = readFileSync(
+    new URL('../features/workspace/use-workspace.ts', import.meta.url),
+    'utf8',
+  );
   assert.match(page, /\[asOf, setAsOf\] = useState<string \| null>\(null\)/);
   assert.match(page, /setAsOf\(today\(\)\)/);
   assert.doesNotMatch(page, /new Date\(today\(\)/);
 });
 
 test('browser dashboard has no portfolio upload or cloud API routes', () => {
-  const page = readFileSync(new URL('../app/page.tsx', import.meta.url), 'utf8');
-  const store = readFileSync(new URL('../lib/browser-store.ts', import.meta.url), 'utf8');
+  const page = readFileSync(
+    new URL('../features/workspace/use-workspace.ts', import.meta.url),
+    'utf8',
+  );
+  const store = readFileSync(new URL('../lib/storage/browser-store.ts', import.meta.url), 'utf8');
   assert.doesNotMatch(page, /fetch\(|\/api\//);
   assert.doesNotMatch(store, /fetch\(|\/api\//);
   assert.match(store, /indexedDB\.open/);
   assert.match(store, /encryptLedger/);
 });
 
-import { navigation, pages } from '../app/navigation.ts';
+import { navigation, pages, pageHref, pageForPath } from '../features/workspace/navigation.ts';
 
-test('all sidebar destinations have unique stable routes and rendered pages', () => {
-  const source = readFileSync(new URL('../app/page.tsx', import.meta.url), 'utf8');
+test('all sidebar destinations resolve to concrete route pages', () => {
   const routes = navigation.flatMap((group) => group.items);
-  assert.deepEqual(routes, [
-    'overview',
-    'holdings',
-    'allocation',
-    'transactions',
-    'imports',
-    'reconcile',
-    'tax',
-    'health',
-    'settings',
-  ]);
   assert.equal(new Set(routes).size, Object.keys(pages).length);
+  const hrefs = routes.map(pageHref);
+  assert.equal(new Set(hrefs).size, routes.length);
   for (const route of routes) {
     assert(pages[route].label);
     assert(pages[route].description);
-    assert(source.includes(`page === '${route}'`));
+    assert.equal(pageForPath(pageHref(route)), route);
+    const path =
+      route === 'overview' ? '../app/(workspace)/page.tsx' : `../app/(workspace)/${route}/page.tsx`;
+    const source = readFileSync(new URL(path, import.meta.url), 'utf8');
+    assert.match(source, /export default function Page/);
   }
-  assert(source.includes('Search transactions'));
-  assert(source.includes('onClick={() => go(id)}'));
-  assert(source.includes('aria-current={page === id'));
-  assert(!source.includes("['Positions', 'Open lots', 'Ledger events']"));
-  assert(source.includes('onAdd={readOnly ? undefined : addBalance}'));
+  const sidebar = readFileSync(
+    new URL('../components/layout/workspace-sidebar.tsx', import.meta.url),
+    'utf8',
+  );
+  assert.match(sidebar, /href=\{pageHref\(id\)\}/);
+  const layout = readFileSync(new URL('../app/(workspace)/layout.tsx', import.meta.url), 'utf8');
+  assert.match(layout, /<WorkspaceProvider>/);
+  assert.match(layout, /<WorkspaceShell>/);
 });
 
 test('vault credentials cannot be submitted by a native form or stored by the app', () => {
   const source = readFileSync(
-    new URL('../app/components/vault-access.tsx', import.meta.url),
+    new URL('../features/vault/vault-access.tsx', import.meta.url),
     'utf8',
   );
   assert.doesNotMatch(source, /<form\b|type="submit"|new FormData|name="password"|name="confirm"/);

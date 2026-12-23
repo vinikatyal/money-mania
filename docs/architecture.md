@@ -1,0 +1,46 @@
+# Moniq architecture
+
+Moniq is a Next.js App Router application. Route files select a feature view and metadata; shared layout and state survive navigation. Financial records remain in the browser vault.
+
+## Routes
+
+| URL             | View                                                                  |
+| --------------- | --------------------------------------------------------------------- |
+| `/`             | Portfolio overview                                                    |
+| `/holdings`     | Positions and open lots                                               |
+| `/allocation`   | Asset allocation                                                      |
+| `/transactions` | Transaction search, export, and reversals                             |
+| `/imports`      | Statement preview and import                                          |
+| `/reconcile`    | Statement reconciliation                                              |
+| `/tax`          | Recorded gains and income                                             |
+| `/health`       | Missing costs, missing prices, stale quotes, and incomplete disposals |
+| `/settings`     | Household members and vault backups                                   |
+
+`features/workspace/navigation.ts` maps stable page IDs to URLs and labels. Sidebar links support browser history, direct navigation, and opening another tab. UI labels never become storage identifiers. Private section pages use noindex metadata; only the public root appears in the sitemap.
+
+## Ownership and dependencies
+
+- `app/` owns route composition, document metadata, app icons, and global styles. Route files stay small and server-rendered.
+- `features/` owns user workflows and their client-side views. A view reads the shared workspace context and passes explicit props to its reusable feature components.
+- `components/layout/` owns the persistent frame. `components/ui/` owns reusable UI without vault orchestration. `components/brand/` owns the mark.
+- `lib/domain/` owns data models and financial calculations. The browser ledger applies validated mutations; it delegates statement classification to `lib/statements/`.
+- `lib/statements/` owns parsing and classification. Its browser adapter loads local PDF assets; the Node adapter supports tests and offline processing. Client components must not import the Node adapter.
+- `lib/storage/` owns IndexedDB reads, revision-checked writes, and session persistence. It calls the domain and encryption modules.
+- `lib/security/` owns encryption and browser security policy. Keep existing vault format, salts, database names, and preference keys stable unless a separate migration is designed.
+- `lib/legacy/` owns SQLite compatibility for export and regression tests. It must never enter the client bundle.
+
+## State and lifecycle
+
+`app/(workspace)/layout.tsx` mounts one `WorkspaceProvider` and `WorkspaceShell`. The controller owns workspace mode, unlocked key, loaded snapshot, shared filters, mutation feedback, and dialog state. `usePortfolio` computes holdings and data-quality information from the snapshot. `useVaultAutoLock` owns idle tracking and cleanup.
+
+Route navigation does not remount the provider or re-unlock the vault. The URL determines the active page; changing it clears transient search, menu, and dialog state. Unlocking a direct link returns to the requested section. Full refresh still restores the existing tab session through the vault-session module. Passwords and portfolio content never go into routes, query strings, or SEO metadata.
+
+## Adding a feature
+
+1. Add a focused workflow/view under `features/<feature>/`.
+2. Add a route under `app/(workspace)/<route>/page.tsx` and export its metadata.
+3. Register its page ID, label, and navigation entry in `features/workspace/navigation.ts`.
+4. Keep calculations in the domain layer and persistence in the storage layer. Use shared UI controls where appropriate.
+5. Add behavior tests for new calculations or mutations and update route coverage. Run `npm test`, `npm run typecheck`, `npm run build`, and `npm run format:check`.
+
+The global base stylesheet is `app/styles/globals.css`; Moniq tokens and responsive theme rules are in `app/styles/moniq-theme.css`. Keep the base import before the theme import. Brand asset generation uses `app/icon.svg` as its source (`npm run assets:brand`). `SITE_URL` configures production SEO as described in the README.
