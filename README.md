@@ -29,8 +29,8 @@ Development writes to `.next-dev/` and production builds use `.next/`. Do not re
 ## How the private vault works
 
 - Real records are kept only in an **IndexedDB** vault inside the current browser profile and site origin.
-- AES-256-GCM encrypts the complete ledger, with a fresh random IV per save. A non-exportable key is derived from your password with PBKDF2-SHA-256, 600,000 iterations, and a random 16-byte salt. The password and key are not persisted.
-- Refreshing the page or clicking **Lock vault** requires your password again. Switching back to the sample workspace also locks the vault. The vault automatically locks after 15 minutes without activity (pending transactions or imports are allowed to finish first). Unsaved edits may be lost when the vault locks.
+- AES-256-GCM encrypts the complete ledger, with a fresh random IV per save. A non-exportable key is derived from your password with PBKDF2-SHA-256, 600,000 iterations, and a random 16-byte salt. The password is never persisted. The derived key is retained for the active tab session as described below.
+- Refreshing the page restores the active vault session in the same tab and reloads saved account and statement details. Clicking **Lock vault** requires your password again. Switching back to the sample workspace also locks the vault. The session stores a non-extractable key in browser IndexedDB with an expiry and a tab-scoped session identifier; passwords are never saved. The vault automatically locks after 15 minutes without activity (pending transactions or imports are allowed to finish first). Unsaved edits may be lost when the vault locks.
 - Imports are parsed in the browser. PDF passwords and source statement bytes are not sent to a server or stored. The application does not expose financial-data API endpoints.
 - IndexedDB compare-and-write transactions prevent simultaneous tabs from silently overwriting each other's edits. Imports persist only after validation completes.
 - Sample data is fictional and read-only. The real vault starts empty.

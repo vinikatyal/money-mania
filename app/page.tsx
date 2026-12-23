@@ -35,6 +35,13 @@ import {
   localRequest,
 } from '../lib/browser-store';
 import type { VaultKey } from '../lib/vault-crypto';
+import {
+  rememberVaultSession,
+  resumeVaultSession,
+  clearVaultSession,
+  touchVaultSession,
+  vaultSessionActivity,
+} from '../lib/vault-session';
 import { VaultAccess } from './components/vault-access';
 import { Panel, Empty, Health, HoldingTable, EventTable, fmtMoney, fmtQty } from './components/ui';
 import { Overview, Allocation } from './components/overview';
@@ -85,9 +92,20 @@ export default function Home() {
   const readOnly = mode === 'sample' || vaultLocked;
   useEffect(() => {
     let active = true;
-    vaultExists()
-      .then((exists) => {
-        if (active) setVaultKnown(exists);
+    Promise.all([vaultExists(), resumeVaultSession()])
+      .then(async ([exists, key]) => {
+        if (exists && key) {
+          try {
+            await readWorkspace('real', key);
+          } catch {
+            await clearVaultSession();
+            key = null;
+          }
+        }
+        if (active) {
+          setVaultKey(exists ? key : null);
+          setVaultKnown(exists);
+        }
       })
       .catch((e) => {
         if (active) {
@@ -241,6 +259,7 @@ export default function Home() {
     setForm(state.members.length ? 'balance' : 'member');
   }
   const lockVault = useCallback(() => {
+    void clearVaultSession();
     setVaultKey(null);
     setState(initial);
     setForm(null);
@@ -252,7 +271,7 @@ export default function Home() {
   // Lock an idle, unlocked vault. Never interrupt a write or document import.
   useEffect(() => {
     if (mode !== 'real' || !vaultKey || busy || loading) return;
-    let lastActivity = Date.now();
+    let lastActivity = vaultSessionActivity();
     let timer: ReturnType<typeof setTimeout>;
     const check = () => {
       clearTimeout(timer);
@@ -268,6 +287,7 @@ export default function Home() {
         return;
       }
       lastActivity = Date.now();
+      touchVaultSession(vaultKey);
       check();
     };
     const events = ['pointerdown', 'keydown', 'scroll', 'input'] as const;
@@ -300,6 +320,7 @@ export default function Home() {
         : vaultKnown
           ? await unlockVault(password)
           : await createVault(password);
+      await rememberVaultSession(key);
       setVaultKnown(true);
       setLoading(true);
       setVaultKey(key);
