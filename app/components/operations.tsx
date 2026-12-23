@@ -40,7 +40,7 @@ import {
 export type RequestAction = (body: Record<string, unknown>, success?: string) => Promise<any>;
 export function exportLedger(state: Snapshot, entries = state.entries) {
   download(
-    'moneymania-ledger.csv',
+    'moniq-ledger.csv',
     csvString([
       [
         'account',
@@ -175,7 +175,7 @@ export function Imports({
             className="text-button"
             onClick={() =>
               download(
-                'moneymania-template.csv',
+                'moniq-template.csv',
                 'account,pan,kind,isin,ticker,name,event_type,trade_date,quantity,price,amount,fees\nZerodha,,equity,,HDFCBANK,HDFC Bank,BUY,2025-01-01,10,1500,15000,0\n',
               )
             }
@@ -725,7 +725,7 @@ export function SettingsPage({
                   setBackupError('');
                   try {
                     download(
-                      'moneymania-vault.json',
+                      'moniq-vault.json',
                       JSON.stringify(await exportVault()),
                       'application/json',
                     );
@@ -794,7 +794,7 @@ export function SettingsPage({
             className="secondary"
             onClick={() =>
               download(
-                `moneymania-${mode}-snapshot.json`,
+                `moniq-${mode}-snapshot.json`,
                 JSON.stringify(state, null, 2),
                 'application/json',
               )

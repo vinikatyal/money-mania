@@ -9,7 +9,6 @@ import {
   Moon,
   Menu,
   X,
-  ChartNoAxesCombined,
   LockKeyhole,
   Users,
   Layers3,
@@ -42,6 +41,7 @@ import {
   touchVaultSession,
   vaultSessionActivity,
 } from '../lib/vault-session';
+import { BrandMark } from './components/brand-mark';
 import { VaultAccess } from './components/vault-access';
 import { Panel, Empty, Health, HoldingTable, EventTable, fmtMoney, fmtQty } from './components/ui';
 import { Overview, Allocation } from './components/overview';
@@ -337,10 +337,10 @@ export default function Home() {
         <header className="vault-topbar">
           <div className="vault-brand">
             <div className="brandmark">
-              <ChartNoAxesCombined size={23} strokeWidth={2.2} />
+              <BrandMark />
             </div>
             <span className="brand-name">
-              MoneyMania<span>.</span>
+              Mon<span className="brand-i">i</span>q
             </span>
           </div>
           <div className="vault-top-actions">
@@ -388,13 +388,13 @@ export default function Home() {
       <aside id="workspace-sidebar" className={'sidebar ' + (navOpen ? 'sidebar-open' : '')}>
         <div className="brand">
           <div className="brandmark">
-            <ChartNoAxesCombined size={24} strokeWidth={2.2} />
+            <BrandMark />
           </div>
           <div>
             <span className="brand-name">
-              MoneyMania<span>.</span>
+              Mon<span className="brand-i">i</span>q
             </span>
-            <small>Portfolio tracker</small>
+            <small>Know your money</small>
           </div>
           <button
             className="icon-button close-nav"
@@ -446,7 +446,7 @@ export default function Home() {
             <span className="green-dot" />
           </div>
           <div className="version">
-            MoneyMania <span>v0.1.0</span>
+            Moniq <span>v0.1.0</span>
           </div>
         </div>
       </aside>
@@ -901,7 +901,7 @@ export default function Home() {
           )}
         </div>
         <footer>
-          <span>MoneyMania · On-device portfolio</span>
+          <span>Moniq · On-device portfolio</span>
           <span>
             {mode === 'sample' ? 'Sample data' : 'Private local ledger'} · {state.members.length}{' '}
             member

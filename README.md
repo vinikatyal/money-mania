@@ -1,6 +1,6 @@
-# MoneyMania
+# Moniq
 
-A privacy-first household portfolio workbench inspired by the open-source [Chavanni](https://github.com/shantanugoel/chavanni) project. MoneyMania is a Next.js/TypeScript web app; financial information is processed and stored **on your device**, not in a hosted database.
+A privacy-first household portfolio workbench inspired by the open-source [Chavanni](https://github.com/shantanugoel/chavanni) project. Moniq is a Next.js/TypeScript web app; financial information is processed and stored **on your device**, not in a hosted database.
 
 ## Run locally or deploy
 
@@ -41,7 +41,7 @@ No remote account, login service, or synchronization is used. Separate devices, 
 
 - Production HTML uses a per-request Content Security Policy nonce with strict-dynamic; arbitrary inline scripts and inline event handlers are blocked. Development mode permits eval for hot reload; inline CSS is permitted for charts. The Next.js server renders only the public app shell to attach a fresh nonce, never financial records.
 - Network requests are limited to the app origin, native form submissions and embedded frames are blocked, and referrer, MIME-sniffing and device-permission headers are restricted.
-- Vault password fields disable autocomplete, never submit a native form, and are cleared when an unlock/create/restore attempt starts. MoneyMania does not persist passwords; browsers and password-manager extensions can ignore autocomplete settings, so choose Never if offered a save prompt.
+- Vault password fields disable autocomplete, never submit a native form, and are cleared when an unlock/create/restore attempt starts. Moniq does not persist passwords; browsers and password-manager extensions can ignore autocomplete settings, so choose Never if offered a save prompt.
 - CSV exports quote cells and neutralize common formula prefixes; spreadsheet-specific behaviors vary. JSON and CSV snapshot exports are unencrypted and may contain sensitive information; prefer encrypted vault backups.
 - PDF import uses a locally served PDF.js worker with eval, XFA and WASM disabled. Statement imports have file, page and row limits and require validation before saving. Only import statements from trusted sources.
 - Dependency checks and automated regression tests complement, but do not replace, an independent security assessment.
@@ -51,7 +51,7 @@ Encryption at rest does not protect an unlocked vault against malicious browser 
 ## Backup and restore
 
 1. Unlock the real workspace and open **Settings → Back up vault**.
-2. Save the encrypted `moneymania-vault.json` file somewhere secure.
+2. Save the encrypted `moniq-vault.json` file somewhere secure.
 3. In an empty browser vault, choose **Restore an encrypted backup**, select the file, and enter the original vault password.
 
 Encrypted backups contain the full ledger, including reversed transactions, batch history, balances and quote metadata. Restore never replaces an existing vault. The separate JSON snapshot and CSV options export active records only.

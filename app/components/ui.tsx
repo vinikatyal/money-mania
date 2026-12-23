@@ -10,14 +10,14 @@ import {
 } from 'lucide-react';
 import { type Holding, type Entry, kindLabel, kinds, money, qty, pct } from '../../lib/model';
 export const palette = [
-  '#497851',
-  '#6d9fd9',
-  '#b394ce',
-  '#dc9c67',
-  '#9aba66',
-  '#488d91',
-  '#d18f81',
-  '#a6a99c',
+  '#10b981',
+  '#3b82f6',
+  '#8b5cf6',
+  '#d99524',
+  '#14b8a6',
+  '#0891b2',
+  '#e87983',
+  '#64748b',
 ];
 export const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
 export const fmtMoney = (v: number | null, privacy: boolean, decimals = false) =>
@@ -372,9 +372,9 @@ export function ValueChart({
         nice = [1, 2, 2.5, 5, 10].find((v) => v * step >= target)! * step,
         max = Math.ceil(high / nice) * nice;
       const tickCount = Math.round(max / nice),
-        line = hero ? '#b3e7a9' : dark ? '#bde99a' : '#458052',
-        label = hero ? '#c4dfca' : dark ? '#a9bbae' : '#596660',
-        grid = hero ? 'rgba(210,240,218,0.19)' : dark ? '#394b40' : '#e1e8df';
+        line = hero ? '#65dfb9' : dark ? '#65dfb9' : '#10b981',
+        label = hero ? '#c4e9e0' : dark ? '#9db7c4' : '#476173',
+        grid = hero ? 'rgba(186,230,220,0.19)' : dark ? '#294457' : '#d4e7e2';
       ctx.font = '11px system-ui, sans-serif';
       ctx.textAlign = 'right';
       ctx.fillStyle = label;
@@ -396,8 +396,8 @@ export function ValueChart({
         y: top + plotH - (p.value / max) * plotH,
       }));
       const gradient = ctx.createLinearGradient(0, top, 0, height - bottom);
-      gradient.addColorStop(0, hero ? 'rgba(171,230,166,.28)' : 'rgba(155,202,119,.32)');
-      gradient.addColorStop(1, 'rgba(171,230,166,0)');
+      gradient.addColorStop(0, hero ? 'rgba(16,185,129,.28)' : 'rgba(16,185,129,.20)');
+      gradient.addColorStop(1, 'rgba(16,185,129,0)');
       const [start, ...rest] = coords.current;
       ctx.beginPath();
       ctx.moveTo(start.x, height - bottom);
@@ -442,7 +442,7 @@ export function ValueChart({
       ctx.arc(x, y, active !== null ? 5 : 4, 0, Math.PI * 2);
       ctx.fillStyle = line;
       ctx.fill();
-      ctx.strokeStyle = hero ? '#173f34' : dark ? '#182133' : 'white';
+      ctx.strokeStyle = hero ? '#0d1b2a' : dark ? '#182133' : 'white';
       ctx.lineWidth = 2;
       ctx.stroke();
     };

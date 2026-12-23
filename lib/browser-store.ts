@@ -32,7 +32,7 @@ async function database(): Promise<IDBDatabase> {
     };
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(Error('Cannot open browser storage.'));
-    request.onblocked = () => reject(Error('Close other MoneyMania tabs and retry.'));
+    request.onblocked = () => reject(Error('Close other Moniq tabs and retry.'));
   });
 }
 async function loadRecord(mode: Mode): Promise<RecordValue | undefined> {

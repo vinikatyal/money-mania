@@ -46,7 +46,7 @@ export function VaultAccess({
       return;
     }
     if (restore && !backup) {
-      setFormError('Select an encrypted MoneyMania backup.');
+      setFormError('Select an encrypted Moniq backup.');
       return;
     }
     submitting.current = true;
@@ -184,9 +184,8 @@ export function VaultAccess({
             </button>
           )}
           <p className="footnote">
-            MoneyMania never saves your vault password. If your browser offers to save it, choose
-            Never. Keep your password and encrypted backup somewhere safe; there is no password
-            reset.
+            Moniq never saves your vault password. If your browser offers to save it, choose Never.
+            Keep your password and encrypted backup somewhere safe; there is no password reset.
           </p>
         </div>
       </Panel>

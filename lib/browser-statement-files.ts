@@ -22,9 +22,7 @@ export function parseBrowserStatement(
     try {
       pdf = await import(/* webpackIgnore: true */ modulePath);
     } catch {
-      throw Error(
-        'Could not load the local PDF reader. Reload MoneyMania and try importing again.',
-      );
+      throw Error('Could not load the local PDF reader. Reload Moniq and try importing again.');
     }
     pdf.GlobalWorkerOptions.workerSrc = assetRoot + 'pdf.worker.min.mjs';
     return pdf.getDocument({

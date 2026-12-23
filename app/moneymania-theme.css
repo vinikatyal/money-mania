@@ -1,39 +1,42 @@
-/* MoneyMania — soft, balance-first finance workspace.
-   Original desktop information architecture, inspired by contemporary finance apps. */
+/* Moniq — Know your money. Navy foundations, emerald growth, blue clarity. */
 :root {
-  --bg: #f5f6f1;
+  --moniq-navy: #0d1b2a;
+  --moniq-emerald: #10b981;
+  --moniq-blue: #3b82f6;
+  --moniq-mint: #e6f7f0;
+  --bg: #e6f7f0;
   --surface: #ffffff;
-  --surface2: #f4f6f1;
-  --ink: #202b25;
-  --sub: #58655d;
-  --muted: #657269;
-  --border: #e0e5dc;
-  --border-light: #edf0ea;
-  --brand: #203d2e;
-  --brand2: #10291d;
-  --positive: #28683e;
+  --surface2: #f1faf7;
+  --ink: #0d1b2a;
+  --sub: #476173;
+  --muted: #536c7a;
+  --border: #d4e7e2;
+  --border-light: #e5f0ed;
+  --brand: #0d1b2a;
+  --brand2: #153a50;
+  --positive: #087b58;
   --negative: #9f3546;
-  --hover: #eef2e9;
-  --soft-blue: #e6f0e0;
-  --soft-green: #e4f2dd;
-  --accent: #fce8d7;
-  --accent-ink: #79502c;
-  --focus: #46734b;
-  --shadow: 0 2px 10px #253b1e05;
+  --hover: #e6f7f0;
+  --soft-blue: #e9f1ff;
+  --soft-green: #dcf7ec;
+  --accent: #fff3dc;
+  --accent-ink: #805c18;
+  --focus: #3b82f6;
+  --shadow: 0 2px 10px #0d1b2a08;
   --radius: 22px;
   --sidebar: #fff;
-  --sidebar-ink: #202b25;
-  --sidebar-sub: #647169;
-  --sidebar-border: #e0e5dc;
-  --sidebar-active: #e2f2d0;
+  --sidebar-ink: #0d1b2a;
+  --sidebar-sub: #536c7a;
+  --sidebar-border: #d4e7e2;
+  --sidebar-active: #d5f5e8;
   --sidebar-width: 240px;
   --header-height: 72px;
-  --balance: #c8eba1;
-  --balance-ink: #1f3425;
-  --sky-card: #dceafb;
-  --peach-card: #fce2d3;
-  --lavender-card: #efeadf;
-  --tile-ink: #25352d;
+  --balance: #bdf1df;
+  --balance-ink: #0d1b2a;
+  --sky-card: #e3eeff;
+  --peach-card: #d9f6ec;
+  --lavender-card: #edf2f8;
+  --tile-ink: #0d1b2a;
   font-family:
     Inter,
     -apple-system,
@@ -45,35 +48,35 @@
     sans-serif;
 }
 :root[data-theme='dark'] {
-  --bg: #17221c;
-  --surface: #212e25;
-  --surface2: #29382d;
-  --ink: #edf4e8;
-  --sub: #b4c3b5;
-  --muted: #aab9ac;
-  --border: #3a4b3e;
-  --border-light: #334237;
-  --brand: #d0ebae;
-  --brand2: #e0f3c7;
-  --positive: #a0dfad;
+  --bg: #081421;
+  --surface: #0f2334;
+  --surface2: #162e40;
+  --ink: #edf8f5;
+  --sub: #b4ccd5;
+  --muted: #9db7c4;
+  --border: #294457;
+  --border-light: #203a4c;
+  --brand: #65dfb9;
+  --brand2: #92edce;
+  --positive: #65dfb9;
   --negative: #ff9ca6;
-  --hover: #324337;
-  --soft-blue: #344a35;
-  --soft-green: #314b35;
-  --accent: #513c2d;
-  --accent-ink: #f3c3a2;
-  --focus: #b8e591;
-  --sidebar: #1e2b22;
-  --sidebar-ink: #edf4e8;
-  --sidebar-sub: #b4c3b5;
-  --sidebar-border: #35463a;
-  --sidebar-active: #3b5236;
-  --balance: #b6df91;
-  --balance-ink: #213321;
-  --sky-card: #304559;
-  --peach-card: #503a31;
-  --lavender-card: #39463b;
-  --tile-ink: #edf4e8;
+  --hover: #19394a;
+  --soft-blue: #183552;
+  --soft-green: #123e36;
+  --accent: #403524;
+  --accent-ink: #f3d397;
+  --focus: #60a5fa;
+  --sidebar: #0d1b2a;
+  --sidebar-ink: #edf8f5;
+  --sidebar-sub: #b4ccd5;
+  --sidebar-border: #294457;
+  --sidebar-active: #12483f;
+  --balance: #0c493d;
+  --balance-ink: #dcfff2;
+  --sky-card: #183552;
+  --peach-card: #123e36;
+  --lavender-card: #203247;
+  --tile-ink: #edf8f5;
 }
 body {
   font-size: 14px;
@@ -98,8 +101,8 @@ body {
   width: 40px;
   height: 40px;
   border-radius: 14px;
-  color: #c8eba1;
-  background: #203d2e;
+  color: #bdf1df;
+  background: #0d1b2a;
 }
 .brand-name {
   font-size: 21px;
@@ -107,7 +110,7 @@ body {
   color: var(--ink);
 }
 .brand-name span {
-  color: #719c55;
+  color: #10b981;
 }
 .brand small {
   font-size: 11px;
@@ -292,7 +295,7 @@ body {
   padding: 5px 9px;
   border-radius: 20px;
   background: #ffffff85;
-  color: #275b32 !important;
+  color: #087b58 !important;
 }
 .balance-return .trend.negative {
   color: #a12d3b !important;
@@ -307,7 +310,7 @@ body {
   font-size: 11px;
   margin-top: auto;
   padding-top: 9px;
-  border-top: 1px solid #243e2824;
+  border-top: 1px solid #0d1b2a24;
 }
 .balance-link {
   display: inline-flex;
@@ -420,7 +423,7 @@ body {
   color: var(--surface);
 }
 :root[data-theme='dark'] .chart-period button.selected {
-  color: #203221;
+  color: #0d1b2a;
 }
 .performance-caption {
   display: flex;
@@ -521,7 +524,7 @@ body {
   color: var(--balance-ink);
 }
 .metric-hero > .positive {
-  color: #275b32 !important;
+  color: #087b58 !important;
 }
 .metric-hero > .negative {
   color: #9f3546 !important;
@@ -637,7 +640,7 @@ select,
 .vault-access .panel {
   --panel-padding: 32px;
   border-radius: 26px;
-  box-shadow: 0 12px 42px #2038210b;
+  box-shadow: 0 12px 42px #0d1b2a0d;
 }
 .vault-access .panel-header h2 {
   font-size: 27px;
@@ -1020,4 +1023,60 @@ select,
   .sidebar .nav-item {
     min-height: 44px;
   }
+}
+
+/* Shared identity in the sidebar, vault entry, and mobile header. */
+.brandmark {
+  background: transparent;
+  border-radius: 0;
+  flex-shrink: 0;
+}
+.brandmark svg {
+  width: 100%;
+  height: 100%;
+}
+.brand-name {
+  font-size: 28px;
+  font-weight: 800;
+  letter-spacing: -1.4px;
+}
+.brand-name .brand-i {
+  color: inherit;
+  position: relative;
+}
+.brand-i::before {
+  content: '';
+  position: absolute;
+  width: 0.19em;
+  height: 0.19em;
+  background: var(--moniq-emerald);
+  border-radius: 50%;
+  top: 0.13em;
+  left: 50%;
+  transform: translateX(-50%);
+}
+.nav-item.active svg {
+  color: var(--positive);
+}
+.nav-item:hover {
+  background: var(--hover);
+}
+.db-status > svg {
+  color: var(--positive);
+}
+.vault-shell {
+  background:
+    radial-gradient(ellipse at 15% 80%, #10b98115, transparent 55%),
+    radial-gradient(ellipse at 90% 20%, #3b82f610, transparent 50%), var(--bg);
+}
+.portfolio-hero {
+  background:
+    radial-gradient(ellipse at 85% 0%, #164968, transparent 60%),
+    linear-gradient(135deg, #0d1b2a, #073b3c);
+}
+:root[data-theme='dark'] .balance-return .trend {
+  background: #dcfff2;
+}
+:root[data-theme='dark'] .metric-hero > .positive {
+  color: #65dfb9 !important;
 }
