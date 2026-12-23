@@ -7,6 +7,7 @@ Moniq is a Next.js App Router application. Route files select a feature view and
 | URL             | View                                                                  |
 | --------------- | --------------------------------------------------------------------- |
 | `/`             | Portfolio overview                                                    |
+| `/chat`         | Ask Moniq guided conversation and statement import                    |
 | `/holdings`     | Positions and open lots                                               |
 | `/allocation`   | Asset allocation                                                      |
 | `/transactions` | Transaction search, export, and reversals                             |
@@ -44,3 +45,5 @@ Route navigation does not remount the provider or re-unlock the vault. The URL d
 5. Add behavior tests for new calculations or mutations and update route coverage. Run `npm test`, `npm run typecheck`, `npm run build`, and `npm run format:check`.
 
 The global base stylesheet is `app/styles/globals.css`; Moniq tokens and responsive theme rules are in `app/styles/moniq-theme.css`. Keep the base import before the theme import. Brand asset generation uses `app/icon.svg` as its source (`npm run assets:brand`). `SITE_URL` configures production SEO as described in the README.
+
+The Ask Moniq review interface lives in `features/chat/`. It uses deterministic topic matching and saved portfolio data, with no external AI connection. Conversations are temporary component state; the attachment action opens the existing statement import workflow.

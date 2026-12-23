@@ -1,5 +1,6 @@
 import {
   ChartPie,
+  MessagesSquare,
   FileUp,
   GitCompareArrows,
   LayoutDashboard,
@@ -11,6 +12,11 @@ import {
 } from 'lucide-react';
 
 export const pages = {
+  chat: {
+    label: 'Ask Moniq',
+    description: 'A little clarity for your money.',
+    icon: MessagesSquare,
+  },
   overview: {
     label: 'Dashboard',
     description: 'Track your household’s portfolio value and investment performance.',
@@ -60,6 +66,7 @@ export const pages = {
 
 export type PageId = keyof typeof pages;
 export const navigation: { section: string; items: PageId[] }[] = [
+  { section: 'Your companion', items: ['chat'] },
   { section: 'Portfolio', items: ['overview', 'holdings', 'allocation'] },
   { section: 'Activity', items: ['transactions', 'imports', 'reconcile'] },
   { section: 'Reports', items: ['tax', 'health'] },
