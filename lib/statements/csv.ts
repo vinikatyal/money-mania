@@ -84,7 +84,7 @@ export function previewCsv(
         member,
         account: o.account || 'Manual',
         kind,
-        symbol: o.isin || o.ticker || o.name,
+        symbol: o.fd_reference || o.isin || o.ticker || o.name,
         name: o.name || o.ticker || o.isin,
         date: o.trade_date,
         type: o.event_type.toUpperCase(),

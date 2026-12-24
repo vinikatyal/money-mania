@@ -1,5 +1,8 @@
 import {
   ChartPie,
+  Landmark,
+  Inbox,
+  Bell,
   MessagesSquare,
   FileUp,
   GitCompareArrows,
@@ -31,6 +34,21 @@ export const pages = {
     label: 'Asset allocation',
     description: 'See how your investments are distributed across asset classes.',
     icon: ChartPie,
+  },
+  deposits: {
+    label: 'Fixed deposits',
+    description: 'Track deposit balances, interest rates and maturity dates.',
+    icon: Landmark,
+  },
+  inbox: {
+    label: 'Review inbox',
+    description: 'Review and approve corporate actions before changing your ledger.',
+    icon: Inbox,
+  },
+  alerts: {
+    label: 'Alerts',
+    description: 'Review maturities, stale data and pending corporate actions.',
+    icon: Bell,
   },
   transactions: {
     label: 'Transactions',
@@ -67,9 +85,9 @@ export const pages = {
 export type PageId = keyof typeof pages;
 export const navigation: { section: string; items: PageId[] }[] = [
   { section: 'Your companion', items: ['chat'] },
-  { section: 'Portfolio', items: ['overview', 'holdings', 'allocation'] },
-  { section: 'Activity', items: ['transactions', 'imports', 'reconcile'] },
-  { section: 'Reports', items: ['tax', 'health'] },
+  { section: 'Portfolio', items: ['overview', 'holdings', 'deposits', 'allocation'] },
+  { section: 'Activity', items: ['inbox', 'transactions', 'imports', 'reconcile'] },
+  { section: 'Reports', items: ['alerts', 'tax', 'health'] },
   { section: 'Workspace', items: ['settings'] },
 ];
 

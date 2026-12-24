@@ -148,7 +148,7 @@ export function EntryDialog({
               <Field label="Account">
                 <input required name="account" placeholder="e.g. Zerodha" />
               </Field>
-              <Field label="Symbol / ISIN">
+              <Field label={kind === 'fd' ? 'FD receipt / reference' : 'Symbol / ISIN'}>
                 <input required name="symbol" placeholder="e.g. HDFCBANK" />
               </Field>
               {!balance && (
@@ -160,7 +160,7 @@ export function EntryDialog({
                 <input required name="date" type="date" defaultValue={today()} max={today()} />
               </Field>
               {balance ? (
-                <Field label="Statement units">
+                <Field label={fixed(kind) ? 'Closing balance (₹)' : 'Statement units'}>
                   <input required name="units" type="number" min="0" step="any" />
                 </Field>
               ) : (
@@ -170,8 +170,11 @@ export function EntryDialog({
                       {eventTypes
                         .filter(
                           (t) =>
-                            !fixed(kind) ||
-                            ['OPENING_LOT', 'CONTRIBUTION', 'WITHDRAWAL', 'INTEREST'].includes(t),
+                            !['SPLIT', 'BONUS'].includes(t) &&
+                            (!fixed(kind) ||
+                              ['OPENING_LOT', 'CONTRIBUTION', 'WITHDRAWAL', 'INTEREST'].includes(
+                                t,
+                              )),
                         )
                         .map((t) => (
                           <option value={t} key={t}>

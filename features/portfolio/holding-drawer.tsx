@@ -59,7 +59,7 @@ export function HoldingDrawer({
         )}
         <Metric
           hero
-          label="Current market value"
+          label="Current value"
           value={fmtMoney(h.value, privacy)}
           note={<>Cost basis {fmtMoney(h.cost, privacy)}</>}
         />
@@ -69,8 +69,8 @@ export function HoldingDrawer({
           }
         >
           <div>
-            <span>Units</span>
-            <b>{fmtQty(h.units, privacy)}</b>
+            <span>{fixed(h.kind) ? 'Recorded balance' : 'Units'}</span>
+            <b>{fixed(h.kind) ? fmtMoney(h.units, privacy) : fmtQty(h.units, privacy)}</b>
           </div>
           <div>
             <span>Account</span>
@@ -78,7 +78,7 @@ export function HoldingDrawer({
           </div>
           <div>
             <span>Price / NAV</span>
-            <b>{fmtMoney(h.price, privacy, true)}</b>
+            <b>{fixed(h.kind) ? '—' : fmtMoney(h.price, privacy, true)}</b>
           </div>
           <div>
             <span>Valuation date</span>
@@ -149,7 +149,13 @@ export function HoldingDrawer({
             )}
           </form>
         )}
-        <h3>{h.cost === null ? 'Recorded lots (incomplete)' : 'Open FIFO lots'}</h3>
+        <h3>
+          {h.cost === null
+            ? 'Recorded lots (incomplete)'
+            : fixed(h.kind)
+              ? 'Recorded contributions and interest'
+              : 'Open FIFO lots'}
+        </h3>
         {!h.lots.length && (
           <p className={'muted text-(--sub)'}>No acquisition lots recorded yet.</p>
         )}
@@ -162,7 +168,9 @@ export function HoldingDrawer({
           >
             <div>
               <b>{l.date}</b>
-              <small>{fmtQty(l.units, privacy)} units</small>
+              <small>
+                {fixed(h.kind) ? fmtMoney(l.units, privacy) : `${fmtQty(l.units, privacy)} units`}
+              </small>
             </div>
             <strong>{fmtMoney(l.cost, privacy)}</strong>
           </div>

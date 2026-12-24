@@ -1,9 +1,22 @@
+import {
+  FINANCE_KEY,
+  financeFromMetadata,
+  validateDeposit,
+  validateDisclosure,
+  validateFinance,
+  actionBaseline,
+  proposalEntry,
+  financeAlerts,
+  type Proposal,
+} from './finance.ts';
+import { portfolioHoldings } from './ledger.ts';
 // Browser-safe ledger engine. Every mutation runs on an isolated copy before persistence.
 import { previewCsv } from '../statements/csv.ts';
 import { classifyStatement, type Statement } from '../statements/statements.ts';
 import { validateDraft } from './ledger.ts';
 import {
   eventTypes,
+  keyOf,
   isDate,
   kinds,
   today,
@@ -67,6 +80,7 @@ export function ledgerSnapshot(ledger: Ledger): Snapshot {
   for (const quote of t.quotes) quoteMap.set(quoteKey(quote), quote);
   const balanceBatch = new Map(t.batch_balances.map((r) => [r.balance, r.batch]));
   return {
+    finance: financeFromMetadata(t.metadata),
     members: [...t.members].sort((a, b) => a.name.localeCompare(b.name)),
     entries: t.entries
       .filter((e) => !reversed.has(e.id))
@@ -83,13 +97,34 @@ export function ledgerSnapshot(ledger: Ledger): Snapshot {
 function member(t: Tables, value: string) {
   if (!t.members.some((m) => m.id === value)) throw Error('Unknown family member.');
 }
+function protectApprovedActions(
+  t: Tables,
+  record: Pick<Entry, 'member' | 'account' | 'kind' | 'symbol' | 'date'>,
+  exceptEntry?: string,
+) {
+  const f = financeFromMetadata(t.metadata);
+  if (
+    f.proposals.some(
+      (p) =>
+        p.status === 'approved' &&
+        p.type !== 'DIVIDEND' &&
+        p.entryId !== exceptEntry &&
+        keyOf(p) === keyOf(record) &&
+        record.date <= p.date,
+    )
+  )
+    throw Error('Undo the approved corporate action before changing its earlier holding history.');
+}
 function addEntry(t: Tables, draft: Draft, batch: string | null = null, entryId = id()) {
+  if (!['DIVIDEND', 'INTEREST'].includes(draft.type)) protectApprovedActions(t, draft);
   member(t, draft.member);
   if (t.entries.some((e) => e.id === entryId)) throw Error('Transaction ID already exists.');
   t.entries.push({ ...draft, id: entryId, batch });
 }
 function reverse(t: Tables, entry: string) {
-  if (!t.entries.some((e) => e.id === entry)) throw Error('Transaction not found.');
+  const existing = t.entries.find((e) => e.id === entry);
+  if (!existing) throw Error('Transaction not found.');
+  if (!['DIVIDEND', 'INTEREST'].includes(existing.type)) protectApprovedActions(t, existing, entry);
   if (!t.reversals.some((r) => r.entry === entry))
     t.reversals.push({ id: id(), entry, created: new Date().toISOString() });
 }
@@ -111,6 +146,7 @@ function validQuote(q: Quote): Quote {
 function addBalance(t: Tables, b: Omit<Balance, 'id'>) {
   if (!b || typeof b !== 'object') throw Error('Invalid balance.');
   member(t, b.member);
+  protectApprovedActions(t, b);
   if (
     (b.name !== undefined &&
       (typeof b.name !== 'string' || !b.name.trim() || b.name.length > 200)) ||
@@ -179,7 +215,123 @@ export function applyStatement(
 }
 export function applyAction(ledger: Ledger, body: Record<string, unknown>) {
   const t = ledger.tables;
+  const finance = financeFromMetadata(t.metadata);
+  const saveFinance = () => {
+    validateFinance(finance);
+    t.metadata = t.metadata.filter((m) => m.key !== FINANCE_KEY);
+    t.metadata.push({ key: FINANCE_KEY, value: JSON.stringify(finance) });
+  };
   switch (body.action) {
+    case 'deposit': {
+      const d = validateDeposit(body.deposit);
+      member(t, d.member);
+      const opened = t.entries
+        .filter((e) => keyOf(e) === keyOf(d))
+        .map((e) => e.date)
+        .sort()[0];
+      if (d.maturityDate && opened && d.maturityDate < opened)
+        throw Error('Maturity cannot precede the opening date.');
+      if (body.opening) {
+        if (
+          t.entries.some((e) => keyOf(e) === keyOf(d)) ||
+          t.balances.some((b) => keyOf(b) === keyOf(d))
+        )
+          throw Error(
+            'This deposit already has records. Edit its details or add a transaction instead.',
+          );
+        const opening = body.opening as { date: string; amount: number };
+        if (d.maturityDate && d.maturityDate < opening.date)
+          throw Error('Maturity cannot precede the opening date.');
+        addEntry(
+          t,
+          validateDraft({ ...d, ...opening, type: 'CONTRIBUTION', quantity: 0, price: 1, fees: 0 }),
+        );
+      }
+      finance.deposits = finance.deposits.filter((x) => keyOf(x) !== keyOf(d));
+      finance.deposits.push(d);
+      saveFinance();
+      break;
+    }
+    case 'disclosure': {
+      const d = validateDisclosure(body.disclosure);
+      finance.disclosures = finance.disclosures.filter(
+        (x) => !(x.kind === d.kind && x.symbol === d.symbol && x.date === d.date),
+      );
+      finance.disclosures.push(d);
+      saveFinance();
+      break;
+    }
+    case 'propose': {
+      const input = body.proposal as Proposal;
+      const s = ledgerSnapshot(ledger);
+      const p = {
+        ...input,
+        id: id(),
+        status: 'pending' as const,
+        entryId: undefined,
+        baseline: '',
+      };
+      member(t, p.member);
+      p.baseline = actionBaseline(s, p);
+      validateFinance({ ...finance, proposals: [p] });
+      proposalEntry(s, p);
+      if (
+        finance.proposals.some(
+          (x) =>
+            keyOf(x) === keyOf(p) &&
+            x.date === p.date &&
+            (x.type === p.type || (x.type !== 'DIVIDEND' && p.type !== 'DIVIDEND')) &&
+            ['pending', 'approved'].includes(x.status),
+        )
+      )
+        throw Error('This corporate action is already pending or approved.');
+      finance.proposals.push(p);
+      saveFinance();
+      break;
+    }
+    case 'review': {
+      const p = finance.proposals.find((p) => p.id === body.id);
+      if (!p) throw Error('Review item not found.');
+      if (body.decision === 'reject' && p.status === 'pending') p.status = 'rejected';
+      else if (body.decision === 'approve' && p.status === 'pending') {
+        const s = ledgerSnapshot(ledger);
+        if (p.baseline !== actionBaseline(s, p))
+          throw Error('This holding changed. Reject this proposal and create a fresh preview.');
+        const draft = proposalEntry(s, p);
+        p.entryId = id();
+        addEntry(t, draft, null, p.entryId);
+        p.status = 'approved';
+      } else if (body.decision === 'undo' && p.status === 'approved') {
+        const active = ledgerSnapshot(ledger).entries;
+        if (ledgerSnapshot(ledger).balances.some((b) => keyOf(b) === keyOf(p) && b.date >= p.date))
+          throw Error(
+            'A later closing balance depends on this action; reconcile it before undoing.',
+          );
+        if (active.some((e) => e.id !== p.entryId && keyOf(e) === keyOf(p) && e.date >= p.date))
+          throw Error('Reverse later transactions and actions for this holding first.');
+        reverse(t, p.entryId!);
+        p.status = 'undone';
+      } else throw Error('This review item has already changed.');
+      saveFinance();
+      break;
+    }
+    case 'dismissAlert': {
+      const s = ledgerSnapshot(ledger);
+      const alerts = financeAlerts(
+        s,
+        portfolioHoldings(s.entries, s.quotes, s.balances, today()),
+        today(),
+      );
+      if (!alerts.some((a) => a.id === body.id)) throw Error('This alert is no longer active.');
+      finance.dismissed = [...new Set([...finance.dismissed, String(body.id)])];
+      saveFinance();
+      break;
+    }
+    case 'restoreAlerts':
+      finance.dismissed = [];
+      saveFinance();
+      break;
+
     case 'member': {
       const name = String(body.name || '').trim(),
         pan = String(body.pan || '')
@@ -201,6 +353,8 @@ export function applyAction(ledger: Ledger, body: Record<string, unknown>) {
       );
       break;
     case 'reverse':
+      if (finance.proposals.some((p) => p.entryId === body.id && p.status === 'approved'))
+        throw Error('Undo this corporate action from the review inbox.');
       reverse(t, String(body.id));
       break;
     case 'price': {
@@ -232,6 +386,20 @@ export function applyAction(ledger: Ledger, body: Record<string, unknown>) {
     }
     default:
       throw Error('Unknown action.');
+  }
+  const snapshot = ledgerSnapshot(ledger);
+  const activeAlerts = new Set(
+    financeAlerts(
+      snapshot,
+      portfolioHoldings(snapshot.entries, snapshot.quotes, snapshot.balances, today()),
+      today(),
+    ).map((a) => a.id),
+  );
+  const latestFinance = snapshot.finance!;
+  const dismissed = latestFinance.dismissed.filter((id) => activeAlerts.has(id));
+  if (dismissed.length !== latestFinance.dismissed.length) {
+    t.metadata = t.metadata.filter((m) => m.key !== FINANCE_KEY);
+    t.metadata.push({ key: FINANCE_KEY, value: JSON.stringify({ ...latestFinance, dismissed }) });
   }
 }
 
@@ -320,5 +488,16 @@ export function validateLedger(raw: unknown): Ledger {
   for (const r of t.batch_balances) if (!balances.has(r.balance) || !batches.has(r.batch)) fail();
   unique(t.metadata, (r) => r.key);
   for (const r of t.metadata) if (!text(r.key) || typeof r.value !== 'string') fail();
+  const finance = financeFromMetadata(t.metadata);
+  for (const d of finance.deposits) if (!members.has(d.member)) fail();
+  for (const p of finance.proposals) {
+    if (!members.has(p.member) || (p.entryId && !entries.has(p.entryId))) fail();
+    if (p.entryId) {
+      const entry = t.entries.find((e) => e.id === p.entryId)!;
+      if (keyOf(entry) !== keyOf(p) || entry.type !== p.type || entry.date !== p.date) fail();
+      const reversed = t.reversals.some((r) => r.entry === p.entryId);
+      if ((p.status === 'approved' && reversed) || (p.status === 'undone' && !reversed)) fail();
+    }
+  }
   return structuredClone(raw) as Ledger;
 }

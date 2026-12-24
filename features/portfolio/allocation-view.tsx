@@ -1,7 +1,13 @@
 'use client';
 import { useWorkspace } from '../workspace/workspace-context';
+import { LookThrough } from '../finance/look-through';
 import { Allocation } from './allocation';
 export function AllocationView() {
   const { privacy, holdings } = useWorkspace();
-  return <Allocation holdings={holdings} privacy={privacy} />;
+  return (
+    <div className="flex flex-col gap-6">
+      <Allocation holdings={holdings} privacy={privacy} />
+      <LookThrough />
+    </div>
+  );
 }

@@ -9,7 +9,10 @@ Moniq is a Next.js App Router application. Route files select a feature view and
 | `/`             | Portfolio overview                                                    |
 | `/chat`         | Ask Moniq guided conversation and statement import                    |
 | `/holdings`     | Positions and open lots                                               |
-| `/allocation`   | Asset allocation                                                      |
+| `/allocation`   | Asset allocation, company look-through and fund overlap               |
+| `/deposits`     | Fixed-deposit details, balances and maturity dates                    |
+| `/inbox`        | Corporate-action proposals, approval, rejection and undo              |
+| `/alerts`       | On-device maturity, data freshness and review reminders               |
 | `/transactions` | Transaction search, export, and reversals                             |
 | `/imports`      | Statement preview and import                                          |
 | `/reconcile`    | Statement reconciliation                                              |
@@ -49,3 +52,7 @@ Tailwind utilities style the components. Shared design tokens, responsive breakp
 The Ask Moniq companion lives in `features/chat/`. `ChatAgentProvider` owns session conversations, the draft, and the selected character across workspace navigation. `/chat` presents the full agent window; other workspace routes expose the same conversations through a floating launcher. `PortfolioAnswer` uses deterministic topic matching and saved portfolio data, with no external AI connection. Plan mode adds a guided review checklist. The attachment action opens the existing statement import workflow.
 
 Conversation content stays in memory, is capped at 20 conversations and 50 turns per conversation, and clears on refresh, vault lock, or portfolio-scope changes. Privacy mode masks question text and portfolio values. Only the selected character ID is saved in browser preferences. Generated character artwork is bundled locally under `public/companions/`; no remote images or third-party scripts are loaded.
+
+Finance workflows live in `features/finance/`; validation, exposure, overlap, proposals and alerts are in `lib/domain/finance.ts`. Additive finance records use `moniq-finance-v1` in the existing metadata table. `ledgerSnapshot` exposes optional `finance` data, defaulting to empty data for existing vaults. Full-backup validation checks records and owner references.
+
+FD ledger amounts use cash-balance semantics alongside EPF/PPF. SPLIT and BONUS entries are replayed before ordinary transactions on the effective date. Corporate approvals re-check the original holding history, require complete lots for share changes, and create one reversible ledger entry. Post-action pricing is required. The inbox currently reviews manually proposed corporate actions; statement imports keep their existing preview flow. External data feeds, notifications and filing-ready corporate-action tax treatment are outside this implementation.

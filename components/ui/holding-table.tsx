@@ -1,6 +1,6 @@
 'use client';
 import { ChevronRight } from 'lucide-react';
-import { kindLabel, kinds, type Holding } from '../../lib/domain/model';
+import { fixed, kindLabel, kinds, type Holding } from '../../lib/domain/model';
 import { fmtMoney, fmtPct, fmtQty, palette } from '../../lib/utils/formatting';
 import { Empty } from './primitives';
 export function HoldingTable({
@@ -59,7 +59,7 @@ export function HoldingTable({
                 'num [&:is(td)]:text-right [&:is(td)]:tabular-nums [&:is(th)]:text-right [&:is(th)]:tabular-nums'
               }
             >
-              Market value
+              Current value
             </th>
             <th
               className={
@@ -121,21 +121,23 @@ export function HoldingTable({
                       'num [&:is(td)]:text-right [&:is(td)]:tabular-nums [&:is(th)]:text-right [&:is(th)]:tabular-nums'
                     }
                   >
-                    {fmtQty(h.units, privacy)}
+                    {fixed(h.kind) ? '—' : fmtQty(h.units, privacy)}
                   </td>
                   <td
                     className={
                       'num [&:is(td)]:text-right [&:is(td)]:tabular-nums [&:is(th)]:text-right [&:is(th)]:tabular-nums'
                     }
                   >
-                    {fmtMoney(h.cost === null ? null : h.cost / h.units, privacy, true)}
+                    {fixed(h.kind)
+                      ? '—'
+                      : fmtMoney(h.cost === null ? null : h.cost / h.units, privacy, true)}
                   </td>
                   <td
                     className={
                       'num [&:is(td)]:text-right [&:is(td)]:tabular-nums [&:is(th)]:text-right [&:is(th)]:tabular-nums'
                     }
                   >
-                    {fmtMoney(h.price, privacy, true)}
+                    {fixed(h.kind) ? '—' : fmtMoney(h.price, privacy, true)}
                   </td>
                 </>
               )}

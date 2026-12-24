@@ -8,6 +8,7 @@ export const palette = [
   '#0891b2',
   '#e87983',
   '#64748b',
+  '#b7791f',
 ];
 export const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
 export const fmtMoney = (v: number | null, privacy: boolean, decimals = false) =>

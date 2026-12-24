@@ -45,10 +45,20 @@ export function validateDraft(input: unknown): Draft {
     amount = num('amount'),
     fees = num('fees');
   if (!amount) amount = round(quantity * price);
-  if (!(amount > 0)) throw Error('Transaction amount must be greater than zero.');
+  const corporate = type === 'SPLIT' || type === 'BONUS';
+  if (
+    corporate &&
+    (!['equity', 'etf'].includes(kind) || quantity <= 0 || amount !== 0 || fees !== 0)
+  )
+    throw Error(
+      'Corporate actions require shares, positive units or ratio, and zero amount and fees.',
+    );
+  if (!corporate && !(amount > 0)) throw Error('Transaction amount must be greater than zero.');
   if (fixed(kind)) {
     if (!['OPENING_LOT', 'CONTRIBUTION', 'WITHDRAWAL', 'INTEREST'].includes(type))
-      throw Error('EPF/PPF supports contribution, opening balance, withdrawal and interest.');
+      throw Error(
+        'Cash-balance assets support contribution, opening balance, withdrawal and interest.',
+      );
     quantity = amount;
     price = 1;
   } else if (inflows.has(type) || outflows.has(type)) {
@@ -78,10 +88,19 @@ export function replay(entries: Entry[], quotes: Quote[], asOf = '9999-12-31') {
     issues: Issue[] = [],
     income: Entry[] = [];
   const prices = new Map<string, Quote>();
+  const adjusted = new Map<string, string>();
+  for (const e of entries)
+    if (
+      e.date <= asOf &&
+      ['SPLIT', 'BONUS'].includes(e.type) &&
+      (adjusted.get(keyOf(e)) ?? '') < e.date
+    )
+      adjusted.set(keyOf(e), e.date);
   for (const q of quotes.filter((q) => q.date <= asOf).sort((a, b) => a.date.localeCompare(b.date)))
     prices.set(quoteKey(q.kind, q.symbol), q);
   const order = (a: Entry, b: Entry) =>
     a.date.localeCompare(b.date) ||
+    Number(!['SPLIT', 'BONUS'].includes(a.type)) - Number(!['SPLIT', 'BONUS'].includes(b.type)) ||
     Number(outflows.has(a.type)) - Number(outflows.has(b.type)) ||
     a.id.localeCompare(b.id);
   for (const e of [...entries].filter((e) => e.date <= asOf).sort(order)) {
@@ -104,6 +123,14 @@ export function replay(entries: Entry[], quotes: Quote[], asOf = '9999-12-31') {
         lots: [],
       };
       positions.set(key, p);
+    }
+    if (e.type === 'SPLIT') {
+      for (const lot of p.lots) lot.units *= e.quantity;
+      continue;
+    }
+    if (e.type === 'BONUS') {
+      p.lots.push({ id: e.id, date: e.date, units: e.quantity, cost: 0 });
+      continue;
     }
     if (e.type === 'DIVIDEND' || e.type === 'INTEREST') {
       income.push(e);
@@ -154,7 +181,8 @@ export function replay(entries: Entry[], quotes: Quote[], asOf = '9999-12-31') {
   for (const p of positions.values()) {
     p.units = p.lots.reduce((s, l) => s + l.units, 0);
     p.cost = round(p.lots.reduce((s, l) => s + l.cost, 0));
-    const q = prices.get(quoteKey(p.kind, p.symbol));
+    const candidate = prices.get(quoteKey(p.kind, p.symbol));
+    const q = candidate && candidate.date >= (adjusted.get(p.key) ?? '') ? candidate : undefined;
     p.price = fixed(p.kind) ? 1 : (q?.price ?? null);
     p.priceDate = fixed(p.kind) ? null : (q?.date ?? null);
     p.value = p.price === null ? null : round(p.units * p.price);
@@ -206,7 +234,9 @@ export function portfolioHoldings(
     let units = b.units;
     for (const e of related) {
       if (e.date <= b.date) continue;
-      if (inflows.has(e.type) || (fixed(e.kind) && e.type === 'INTEREST')) units += e.quantity;
+      if (e.type === 'SPLIT') units *= e.quantity;
+      else if (e.type === 'BONUS') units += e.quantity;
+      else if (inflows.has(e.type) || (fixed(e.kind) && e.type === 'INTEREST')) units += e.quantity;
       else if (outflows.has(e.type)) units -= e.quantity;
     }
     if (units <= 1e-8) {
@@ -219,7 +249,11 @@ export function portfolioHoldings(
       Math.abs(recorded.units - units) < 1e-6 &&
       !ledger.issues.some((issue) => related.some((e) => e.id === issue.entry));
     if (reconciled) continue;
-    const q = priceMap.get(quoteKey(b.kind, b.symbol));
+    const adjustmentDate = related
+      .filter((e) => ['SPLIT', 'BONUS'].includes(e.type))
+      .reduce((date, e) => (e.date > date ? e.date : date), '');
+    const candidate = priceMap.get(quoteKey(b.kind, b.symbol));
+    const q = candidate && candidate.date >= adjustmentDate ? candidate : undefined;
     const price = fixed(b.kind) ? 1 : (q?.price ?? null);
     holdings.set(key, {
       key,

@@ -7,6 +7,7 @@ export const kinds = [
   'epf',
   'nps',
   'custom',
+  'fd',
 ] as const;
 export type Kind = (typeof kinds)[number];
 export const kindLabel: Record<Kind, string> = {
@@ -18,6 +19,7 @@ export const kindLabel: Record<Kind, string> = {
   epf: 'EPF',
   nps: 'NPS',
   custom: 'Other assets',
+  fd: 'Fixed deposits',
 };
 export const eventTypes = [
   'BUY',
@@ -29,6 +31,8 @@ export const eventTypes = [
   'INTEREST',
   'REDEMPTION',
   'SGB_ISSUE',
+  'SPLIT',
+  'BONUS',
 ] as const;
 export type EventType = (typeof eventTypes)[number];
 export type Mode = 'sample' | 'real';
@@ -108,6 +112,7 @@ export type Balance = {
   units: number;
 };
 export type Snapshot = {
+  finance?: import('./finance.ts').FinanceData;
   members: Member[];
   entries: Entry[];
   quotes: Quote[];
@@ -133,7 +138,7 @@ export const money = (n: number | null | undefined, compact = false) =>
 export const qty = (n: number) =>
   new Intl.NumberFormat('en-IN', { maximumFractionDigits: 4 }).format(n);
 export const pct = (n: number | null) => (n == null ? '—' : `${n >= 0 ? '+' : ''}${n.toFixed(2)}%`);
-export const fixed = (kind: Kind) => kind === 'ppf' || kind === 'epf';
+export const fixed = (kind: Kind) => kind === 'ppf' || kind === 'epf' || kind === 'fd';
 export const keyOf = (e: Pick<Entry, 'member' | 'account' | 'kind' | 'symbol'>) =>
   JSON.stringify([e.member, e.account.toUpperCase(), e.kind, e.symbol.toUpperCase()]);
 export const quoteKey = (kind: Kind, symbol: string) => kind + '|' + symbol.toUpperCase();
