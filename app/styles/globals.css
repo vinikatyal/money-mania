@@ -8,6 +8,23 @@
 
 /* Shared design tokens keep component utilities free of fixed pixel values. */
 @theme {
+  --container-agent: 420px;
+  --container-agent-viewport: calc(100vw - 24px);
+  --spacing-agent: 420px;
+  --spacing-agent-height: 640px;
+  --spacing-agent-room: calc(100dvh - 136px);
+  --shadow-agent: 0 18px 65px #0d1b2a12, 0 2px 6px #0d1b2a08;
+  --shadow-agent-picker: 0 12px 30px #0d1b2a12, 0 2px 5px #0d1b2a08;
+  --animate-agent-float: agent-float 4s ease-in-out infinite;
+  @keyframes agent-float {
+    0%,
+    100% {
+      transform: translateY(0);
+    }
+    50% {
+      transform: translateY(calc(var(--spacing) * -1));
+    }
+  }
   --leading-normal: 1.5;
   --tracking-page: -1.7px;
   --tracking-page-mobile: -1.2px;
@@ -179,6 +196,14 @@
 
 @layer base {
   :root {
+    --chat-paper: #fcfdfb;
+    --chat-line: #e3ebe5;
+    --chat-soft: #f2f6f1;
+    --chat-ink: #152f32;
+    --chat-muted: #6e7f7b;
+    --agent-accent: #ffa8a8;
+    --agent-accent-soft: #fff5f3;
+    --agent-accent-ink: #663c3c;
     @apply [color-scheme:light];
     --bg: #e6f7f0;
     --surface: #ffffff;
@@ -231,6 +256,14 @@
     }
   }
   :root[data-theme='dark'] {
+    --chat-paper: #0c1c29;
+    --chat-line: #273e49;
+    --chat-soft: #152d38;
+    --chat-ink: #e0eeeb;
+    --chat-muted: #9bb4b7;
+    --agent-accent: #efa5a8;
+    --agent-accent-soft: #392b36;
+    --agent-accent-ink: #542f39;
     @apply [color-scheme:dark];
     --bg: #081421;
     --surface: #0f2334;

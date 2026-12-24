@@ -65,6 +65,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <script
           type="application/ld+json"
           nonce={nonce}
+          // Browsers hide the nonce attribute in the DOM; the .nonce property retains it.
+          suppressHydrationWarning
           dangerouslySetInnerHTML={{
             __html: JSON.stringify(structuredData).replace(/</g, '\\u003c'),
           }}
@@ -72,8 +74,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         {children}
         <noscript>
           Moniq is a private household portfolio tracker. Import supported CAS and broker
-          statements, review investments and P&amp;L, and store your portfolio encrypted on this
-          device. Enable JavaScript to open your local vault.
+          statements, review investments and profit and loss, and store your portfolio encrypted on
+          this device. Enable JavaScript to open your local vault.
         </noscript>
       </body>
     </html>

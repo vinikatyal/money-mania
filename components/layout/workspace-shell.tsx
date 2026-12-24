@@ -2,6 +2,7 @@
 import { AlertCircle, ArrowRight, Plus, X } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { VaultScreen } from '../../features/vault/vault-screen';
+import { ChatAgentLauncher } from '../../features/chat/chat-agent-launcher';
 import { pages } from '../../features/workspace/navigation';
 import { useWorkspace } from '../../features/workspace/workspace-context';
 import { WorkspaceOverlays } from '../../features/workspace/workspace-overlays';
@@ -32,7 +33,7 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
       className={
         'workspace flex min-h-dvh' +
         (page === 'chat'
-          ? " workspace-chat [--chat-paper:#fcfdfb] [--chat-line:#e3ebe5] [--chat-soft:#f2f6f1] [--chat-ink:#152f32] [--chat-muted:#6e7f7b] [&>main]:h-dvh [&>main]:min-h-0 [&>main]:flex [&>main]:flex-col [&>main]:overflow-hidden [&_.topbar]:shrink-0 [&_.topbar]:bg-(--surface) [:root[data-theme='dark']_&]:[--chat-paper:#0c1c29] [:root[data-theme='dark']_&]:[--chat-line:#273e49] [:root[data-theme='dark']_&]:[--chat-soft:#152d38] [:root[data-theme='dark']_&]:[--chat-ink:#e0eeeb] [:root[data-theme='dark']_&]:[--chat-muted:#9bb4b7]"
+          ? ' workspace-chat [&>main]:h-dvh [&>main]:min-h-0 [&>main]:flex [&>main]:flex-col [&>main]:overflow-hidden [&_.topbar]:shrink-0 [&_.topbar]:bg-(--surface)'
           : '')
       }
     >
@@ -164,6 +165,7 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
           </>
         )}
       </main>
+      <ChatAgentLauncher />
       <WorkspaceOverlays />
     </div>
   );
