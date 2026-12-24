@@ -11,7 +11,13 @@ export function ImportsView() {
       title="Import statements into your private vault"
       description="CAS PDFs, broker tradebooks and depository exports stay on this device."
       action={
-        <button className="primary" disabled={busy || loading} onClick={switchMode}>
+        <button
+          className={
+            "primary inline-flex items-center justify-center gap-2 text-sm font-semibold whitespace-nowrap bg-(--brand) text-[#fff] border border-solid border-(--brand) [&:hover:not(:disabled)]:bg-(--brand2) [&:hover:not(:disabled)]:border-(--brand2) [:root[data-theme='dark']_&]:text-[#15382c] min-h-11 rounded-pill-sm shadow-none py-2.75 px-4.75"
+          }
+          disabled={busy || loading}
+          onClick={switchMode}
+        >
           Open private vault <ArrowRight size={16} />
         </button>
       }

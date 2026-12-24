@@ -64,7 +64,11 @@ export function HealthView() {
         description="Unmatched disposal units are excluded from realized gains."
       >
         {result.issues.length ? (
-          <div className="table-scroll">
+          <div
+            className={
+              'table-scroll overflow-auto max-w-full [scrollbar-width:thin] [scrollbar-color:var(--border)_transparent] rounded-xl border border-solid border-(--border-light) [&_th]:bg-(--surface2) [&_th]:border-t-0 [&_th]:[border-top-style:none] [&_th]:[border-top-color:currentColor] [&_th]:text-(--sub) [&_th]:text-xs'
+            }
+          >
             <table>
               <thead>
                 <tr>

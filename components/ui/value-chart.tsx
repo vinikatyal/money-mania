@@ -150,7 +150,9 @@ export function ValueChart({
       {points.length > 1 ? (
         <div
           ref={parent}
-          className="chart-canvas"
+          className={
+            'chart-canvas w-full h-56 relative cursor-crosshair touch-pan-y [&_canvas]:block [&_canvas]:w-full [&_canvas]:h-full [&_canvas]:rounded-control-sm wide:h-63 max-mobile:h-53'
+          }
           onPointerMove={(event) => {
             const x = event.clientX - event.currentTarget.getBoundingClientRect().left;
             let nearest = -1,
@@ -185,7 +187,9 @@ export function ValueChart({
           />
           {point && tooltip && (
             <div
-              className="chart-tooltip"
+              className={
+                'chart-tooltip absolute z-2 pointer-events-none py-2 px-2.75 [background:#fdfffa] text-[#183a37] border border-solid [border-color:#dce7d9] rounded-lg shadow-chart-tooltip min-w-36.25 [&_span]:block [&_span]:text-caption-lg [&_span]:text-[#4c625e] [&_b]:text-base [&_b]:font-bold'
+              }
               style={{ left: tooltip.left, top: tooltip.top }}
               role="status"
             >
@@ -198,14 +202,28 @@ export function ValueChart({
         <Empty text="Record holdings and dated valuations to see portfolio history." />
       )}
       {points.length > 1 && (
-        <details className="chart-data">
+        <details
+          className={
+            'chart-data [&_summary]:cursor-pointer [&_summary]:w-[max-content] [&_summary]:max-w-full [&_summary]:py-1 [&_summary]:px-0 text-(--sub) text-xs [&_table]:text-(--ink) [&_th]:bg-(--surface2) [&_th]:text-(--sub) [&_td]:border-(--border-light) [&_th]:border-(--border-light)'
+          }
+        >
           <summary>Recorded values</summary>
-          <div className="chart-data-scroll">
+          <div
+            className={
+              'chart-data-scroll max-h-45 overflow-auto mt-2 border border-solid rounded-lg border-(--border)'
+            }
+          >
             <table>
               <thead>
                 <tr>
                   <th>Date</th>
-                  <th className="num">Value</th>
+                  <th
+                    className={
+                      'num [&:is(td)]:text-right [&:is(td)]:tabular-nums [&:is(th)]:text-right [&:is(th)]:tabular-nums'
+                    }
+                  >
+                    Value
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -215,7 +233,13 @@ export function ValueChart({
                   .map((p) => (
                     <tr key={p.date}>
                       <td>{formatChartDate(p.date)}</td>
-                      <td className="num">{fmtMoney(p.value, privacy)}</td>
+                      <td
+                        className={
+                          'num [&:is(td)]:text-right [&:is(td)]:tabular-nums [&:is(th)]:text-right [&:is(th)]:tabular-nums'
+                        }
+                      >
+                        {fmtMoney(p.value, privacy)}
+                      </td>
                     </tr>
                   ))}
               </tbody>

@@ -2,12 +2,14 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-test('root layout includes the Moniq global stylesheet', () => {
+test('root layout loads Tailwind and shared design tokens', () => {
   const layout = readFileSync(new URL('../app/layout.tsx', import.meta.url), 'utf8');
   const css = readFileSync(new URL('../app/styles/globals.css', import.meta.url), 'utf8');
   assert.match(layout, /import\s+['"]\.\/styles\/globals\.css['"]/);
-  assert.match(css, /\.workspace\s*\{/);
-  assert.match(css, /\.dashboard-hero-grid\s*\{/);
+  assert.match(css, /@import ['"]tailwindcss\/utilities\.css['"]/);
+  assert.match(css, /@theme\s*\{/);
+  assert.match(css, /--spacing:\s*4px/);
+  assert.doesNotMatch(layout, /moniq-theme\.css/);
 });
 
 test('initial dashboard render defers current date and browser preferences until hydration', () => {

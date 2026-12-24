@@ -2,7 +2,6 @@ import type { Metadata, Viewport } from 'next';
 import { headers } from 'next/headers';
 import { getSiteConfig, siteDescription, siteName, siteTitle } from '../lib/seo/site-metadata';
 import './styles/globals.css';
-import './styles/moniq-theme.css';
 // A per-request CSP nonce must match the dynamically rendered Next hydration scripts.
 export const dynamic = 'force-dynamic';
 const { url, indexable } = getSiteConfig();

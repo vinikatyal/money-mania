@@ -14,7 +14,11 @@ export function EventTable({
   reverse?: (id: string) => void;
 }) {
   return (
-    <div className="table-scroll">
+    <div
+      className={
+        'table-scroll overflow-auto max-w-full [scrollbar-width:thin] [scrollbar-color:var(--border)_transparent] rounded-xl border border-solid border-(--border-light) [&_th]:bg-(--surface2) [&_th]:border-t-0 [&_th]:[border-top-style:none] [&_th]:[border-top-color:currentColor] [&_th]:text-(--sub) [&_th]:text-xs'
+      }
+    >
       <table>
         <thead>
           <tr>
@@ -22,7 +26,13 @@ export function EventTable({
             <th>Holding</th>
             <th>Event</th>
             <th>Owner</th>
-            <th className="num">Amount</th>
+            <th
+              className={
+                'num [&:is(td)]:text-right [&:is(td)]:tabular-nums [&:is(th)]:text-right [&:is(th)]:tabular-nums'
+              }
+            >
+              Amount
+            </th>
             {reverse && <th />}
           </tr>
         </thead>
@@ -45,10 +55,21 @@ export function EventTable({
                 />
               </td>
               <td>{name(e.member)}</td>
-              <td className="num">{fmtMoney(e.amount, privacy)}</td>
+              <td
+                className={
+                  'num [&:is(td)]:text-right [&:is(td)]:tabular-nums [&:is(th)]:text-right [&:is(th)]:tabular-nums'
+                }
+              >
+                {fmtMoney(e.amount, privacy)}
+              </td>
               {reverse && (
                 <td>
-                  <button className="text-button" onClick={() => reverse(e.id)}>
+                  <button
+                    className={
+                      'text-button inline-flex items-center justify-center font-semibold whitespace-nowrap min-h-9 text-xs py-1.5 px-2 gap-1 [&:hover:not(:disabled)]:bg-(--soft-blue) rounded-panel text-(--brand)'
+                    }
+                    onClick={() => reverse(e.id)}
+                  >
                     Reverse
                   </button>
                 </td>

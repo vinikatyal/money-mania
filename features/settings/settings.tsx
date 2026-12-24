@@ -31,21 +31,41 @@ export function SettingsPage({
         description="Separate transaction ownership by PAN. PANs are masked in this interface."
         action={
           onMember ? (
-            <button className="secondary" onClick={onMember}>
+            <button
+              className={
+                'secondary inline-flex items-center justify-center gap-2 text-sm font-semibold whitespace-nowrap bg-(--surface) border border-solid border-(--border) [&:hover:not(:disabled)]:bg-(--hover) [&:hover:not(:disabled)]:border-(--muted) min-h-11 rounded-pill-sm shadow-none py-2.5 px-4'
+              }
+              onClick={onMember}
+            >
               <Plus size={16} /> Add member
             </button>
           ) : onOpenVault ? (
-            <button className="secondary" onClick={onOpenVault}>
+            <button
+              className={
+                'secondary inline-flex items-center justify-center gap-2 text-sm font-semibold whitespace-nowrap bg-(--surface) border border-solid border-(--border) [&:hover:not(:disabled)]:bg-(--hover) [&:hover:not(:disabled)]:border-(--muted) min-h-11 rounded-pill-sm shadow-none py-2.5 px-4'
+              }
+              onClick={onOpenVault}
+            >
               Open private vault <ArrowRight size={16} />
             </button>
           ) : undefined
         }
       >
         {state.members.length ? (
-          <div className="member-list">
+          <div
+            className={
+              'member-list [&>div]:flex [&>div]:py-4.5 [&>div]:px-5 [&>div]:items-center [&>div]:gap-3.5 [&>div]:border-t [&>div]:[border-top-style:solid] [&>div]:border-t-(--border-light) [&>div>div]:flex-1'
+            }
+          >
             {state.members.map((m) => (
               <div key={m.id}>
-                <span className="avatar">{m.name[0].toUpperCase()}</span>
+                <span
+                  className={
+                    'avatar w-10.75 h-10.75 grid place-items-center rounded-xl bg-(--soft-blue) text-(--brand) text-lg font-bold'
+                  }
+                >
+                  {m.name[0].toUpperCase()}
+                </span>
                 <div>
                   <b>{m.name}</b>
                   <small>{privacy ? '••••••••••' : '••••••' + m.pan.slice(-4)}</small>
@@ -59,7 +79,12 @@ export function SettingsPage({
             text="Add a family member before recording transactions."
             action={
               onMember ? (
-                <button className="secondary" onClick={onMember}>
+                <button
+                  className={
+                    'secondary inline-flex items-center justify-center gap-2 text-sm font-semibold whitespace-nowrap bg-(--surface) border border-solid border-(--border) [&:hover:not(:disabled)]:bg-(--hover) [&:hover:not(:disabled)]:border-(--muted) min-h-11 rounded-pill-sm shadow-none py-2.5 px-4'
+                  }
+                  onClick={onMember}
+                >
                   Add member
                 </button>
               ) : undefined
@@ -73,7 +98,11 @@ export function SettingsPage({
       >
         {mode === 'real' && (
           <>
-            <div className="setting-row">
+            <div
+              className={
+                'setting-row flex gap-3.75 items-center p-5 border-t [border-top-style:solid] border-t-(--border-light) [&>svg]:text-(--brand) [&>div]:flex-1 [&>div]:min-w-0 [&_p]:text-xs [&_p]:text-(--sub) [&_p]:mt-1 [&_p]:max-w-description max-mobile:flex-wrap max-mobile:p-3.75 max-mobile:[&>div]:min-w-43.75 max-mobile:[&_.secondary]:ml-9.5'
+              }
+            >
               <ShieldCheck size={23} />
               <div>
                 <b>Encrypted backup</b>
@@ -83,7 +112,9 @@ export function SettingsPage({
                 </p>
               </div>
               <button
-                className="secondary"
+                className={
+                  'secondary inline-flex items-center justify-center gap-2 text-sm font-semibold whitespace-nowrap bg-(--surface) border border-solid border-(--border) [&:hover:not(:disabled)]:bg-(--hover) [&:hover:not(:disabled)]:border-(--muted) min-h-11 rounded-pill-sm shadow-none py-2.5 px-4'
+                }
                 disabled={busy}
                 onClick={async () => {
                   setBackupError('');
@@ -103,7 +134,11 @@ export function SettingsPage({
             </div>
             {!state.members.length && (
               <>
-                <div className="setting-row">
+                <div
+                  className={
+                    'setting-row flex gap-3.75 items-center p-5 border-t [border-top-style:solid] border-t-(--border-light) [&>svg]:text-(--brand) [&>div]:flex-1 [&>div]:min-w-0 [&_p]:text-xs [&_p]:text-(--sub) [&_p]:mt-1 [&_p]:max-w-description max-mobile:flex-wrap max-mobile:p-3.75 max-mobile:[&>div]:min-w-43.75 max-mobile:[&_.secondary]:ml-9.5'
+                  }
+                >
                   <FileUp size={23} />
                   <div>
                     <b>Import existing ledger backup</b>
@@ -112,7 +147,11 @@ export function SettingsPage({
                       file is encrypted immediately and never uploaded.
                     </p>
                   </div>
-                  <label className="secondary upload-label">
+                  <label
+                    className={
+                      'secondary upload-label inline-flex items-center justify-center gap-2 text-sm font-semibold whitespace-nowrap bg-(--surface) border border-solid border-(--border) [&:hover:not(:disabled)]:bg-(--hover) [&:hover:not(:disabled)]:border-(--muted) cursor-pointer relative [&_input]:absolute [&_input]:w-full [&_input]:h-full [&_input]:opacity-[0] [&_input]:top-0 [&_input]:right-0 [&_input]:bottom-0 [&_input]:left-0 [&_input]:cursor-pointer [&:focus-within]:[outline:3px_solid_var(--focus)] [&:focus-within]:[outline-offset:3px] min-h-11 rounded-pill-sm shadow-none py-2.5 px-4'
+                    }
+                  >
                     Import JSON
                     <input
                       type="file"
@@ -139,13 +178,22 @@ export function SettingsPage({
               </>
             )}
             {backupError && (
-              <div className="error" role="alert">
+              <div
+                className={
+                  'error flex items-center gap-2.5 py-3 px-3.75 border border-solid [border-color:color-mix(in_srgb,_var(--negative)_35%,_transparent)] [background:color-mix(in_srgb,_var(--negative)_8%,_var(--surface))] text-(--negative) text-sm [&>span]:flex-1 [&>.icon-button]:w-7.5 [&>.icon-button]:h-7.5 [&>.icon-button]:text-[inherit] rounded-card-lg'
+                }
+                role="alert"
+              >
                 {backupError}
               </div>
             )}
           </>
         )}
-        <div className="setting-row">
+        <div
+          className={
+            'setting-row flex gap-3.75 items-center p-5 border-t [border-top-style:solid] border-t-(--border-light) [&>svg]:text-(--brand) [&>div]:flex-1 [&>div]:min-w-0 [&_p]:text-xs [&_p]:text-(--sub) [&_p]:mt-1 [&_p]:max-w-description max-mobile:flex-wrap max-mobile:p-3.75 max-mobile:[&>div]:min-w-43.75 max-mobile:[&_.secondary]:ml-9.5'
+          }
+        >
           <Database size={23} />
           <div>
             <b>JSON snapshot</b>
@@ -155,7 +203,9 @@ export function SettingsPage({
             </p>
           </div>
           <button
-            className="secondary"
+            className={
+              'secondary inline-flex items-center justify-center gap-2 text-sm font-semibold whitespace-nowrap bg-(--surface) border border-solid border-(--border) [&:hover:not(:disabled)]:bg-(--hover) [&:hover:not(:disabled)]:border-(--muted) min-h-11 rounded-pill-sm shadow-none py-2.5 px-4'
+            }
             onClick={() =>
               download(
                 `moniq-${mode}-snapshot.json`,
@@ -167,17 +217,30 @@ export function SettingsPage({
             <Download size={16} /> Export JSON
           </button>
         </div>
-        <div className="setting-row">
+        <div
+          className={
+            'setting-row flex gap-3.75 items-center p-5 border-t [border-top-style:solid] border-t-(--border-light) [&>svg]:text-(--brand) [&>div]:flex-1 [&>div]:min-w-0 [&_p]:text-xs [&_p]:text-(--sub) [&_p]:mt-1 [&_p]:max-w-description max-mobile:flex-wrap max-mobile:p-3.75 max-mobile:[&>div]:min-w-43.75 max-mobile:[&_.secondary]:ml-9.5'
+          }
+        >
           <Wallet size={23} />
           <div>
             <b>Ledger CSV</b>
             <p>Export active transactions in universal Chavanni format, including owner PANs.</p>
           </div>
-          <button className="secondary" onClick={() => exportLedger(state)}>
+          <button
+            className={
+              'secondary inline-flex items-center justify-center gap-2 text-sm font-semibold whitespace-nowrap bg-(--surface) border border-solid border-(--border) [&:hover:not(:disabled)]:bg-(--hover) [&:hover:not(:disabled)]:border-(--muted) min-h-11 rounded-pill-sm shadow-none py-2.5 px-4'
+            }
+            onClick={() => exportLedger(state)}
+          >
             <Download size={16} /> Export CSV
           </button>
         </div>
-        <div className="setting-row">
+        <div
+          className={
+            'setting-row flex gap-3.75 items-center p-5 border-t [border-top-style:solid] border-t-(--border-light) [&>svg]:text-(--brand) [&>div]:flex-1 [&>div]:min-w-0 [&_p]:text-xs [&_p]:text-(--sub) [&_p]:mt-1 [&_p]:max-w-description max-mobile:flex-wrap max-mobile:p-3.75 max-mobile:[&>div]:min-w-43.75 max-mobile:[&_.secondary]:ml-9.5'
+          }
+        >
           <ShieldCheck size={23} />
           <div>
             <b>Security</b>

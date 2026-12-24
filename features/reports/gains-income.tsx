@@ -31,7 +31,11 @@ export function Tax({
     taxTotal = sum(gains.map((g) => g.gain));
   return (
     <>
-      <div className="inline-form standalone">
+      <div
+        className={
+          'inline-form standalone flex items-end gap-3.5 flex-wrap pt-4 pb-5.5 px-5 [&_.field]:min-w-52.5 [&.standalone]:p-0 [&.standalone_.field]:min-w-42.5 max-mobile:p-3.5 max-mobile:[&_.field]:min-w-32.5 max-mobile:[&_.field]:flex-1'
+        }
+      >
         <Field label="Financial year">
           <select value={fy} onChange={(e) => setFY(Number(e.target.value))}>
             {Array.from({ length: 12 }, (_, i) => year - i).map((y) => (
@@ -42,7 +46,9 @@ export function Tax({
           </select>
         </Field>
         <button
-          className="secondary"
+          className={
+            'secondary inline-flex items-center justify-center gap-2 text-sm font-semibold whitespace-nowrap bg-(--surface) border border-solid border-(--border) [&:hover:not(:disabled)]:bg-(--hover) [&:hover:not(:disabled)]:border-(--muted) min-h-11 rounded-pill-sm shadow-none py-2.5 px-4'
+          }
           onClick={() =>
             download(
               `realized-gains-fy-${fy}.csv`,
@@ -76,7 +82,11 @@ export function Tax({
           <Download size={16} /> Export gains
         </button>
       </div>
-      <div className="metrics three">
+      <div
+        className={
+          'metrics three grid grid-cols-[repeat(4,_minmax(0,_1fr))] gap-4 [&.three]:grid-cols-[repeat(3,_minmax(0,_1fr))] max-tablet:[&.three]:grid-cols-[repeat(2,_minmax(0,_1fr))] max-mobile:grid-cols-[repeat(2,_minmax(0,_1fr))] max-mobile:gap-2.5 max-mobile:[&.three]:grid-cols-[1fr]'
+        }
+      >
         <Metric
           label="Matched sale proceeds"
           value={fmtMoney(sum(gains.map((g) => g.proceeds)), privacy)}
@@ -95,7 +105,11 @@ export function Tax({
         title="Realized FIFO lots"
         description="Matched acquisition and disposal records during the selected financial year."
       >
-        <div className="table-scroll">
+        <div
+          className={
+            'table-scroll overflow-auto max-w-full [scrollbar-width:thin] [scrollbar-color:var(--border)_transparent] rounded-xl border border-solid border-(--border-light) [&_th]:bg-(--surface2) [&_th]:border-t-0 [&_th]:[border-top-style:none] [&_th]:[border-top-color:currentColor] [&_th]:text-(--sub) [&_th]:text-xs'
+          }
+        >
           <table>
             <thead>
               <tr>
@@ -103,9 +117,27 @@ export function Tax({
                 <th>Acquired</th>
                 <th>Sold</th>
                 <th>Days held</th>
-                <th className="num">Proceeds</th>
-                <th className="num">Cost basis</th>
-                <th className="num">Gain</th>
+                <th
+                  className={
+                    'num [&:is(td)]:text-right [&:is(td)]:tabular-nums [&:is(th)]:text-right [&:is(th)]:tabular-nums'
+                  }
+                >
+                  Proceeds
+                </th>
+                <th
+                  className={
+                    'num [&:is(td)]:text-right [&:is(td)]:tabular-nums [&:is(th)]:text-right [&:is(th)]:tabular-nums'
+                  }
+                >
+                  Cost basis
+                </th>
+                <th
+                  className={
+                    'num [&:is(td)]:text-right [&:is(td)]:tabular-nums [&:is(th)]:text-right [&:is(th)]:tabular-nums'
+                  }
+                >
+                  Gain
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -120,9 +152,26 @@ export function Tax({
                   <td>{g.acquired}</td>
                   <td>{g.date}</td>
                   <td>{g.days}</td>
-                  <td className="num">{fmtMoney(g.proceeds, privacy)}</td>
-                  <td className="num">{fmtMoney(g.cost, privacy)}</td>
-                  <td className={'num ' + (g.gain >= 0 ? 'positive' : 'negative')}>
+                  <td
+                    className={
+                      'num [&:is(td)]:text-right [&:is(td)]:tabular-nums [&:is(th)]:text-right [&:is(th)]:tabular-nums'
+                    }
+                  >
+                    {fmtMoney(g.proceeds, privacy)}
+                  </td>
+                  <td
+                    className={
+                      'num [&:is(td)]:text-right [&:is(td)]:tabular-nums [&:is(th)]:text-right [&:is(th)]:tabular-nums'
+                    }
+                  >
+                    {fmtMoney(g.cost, privacy)}
+                  </td>
+                  <td
+                    className={
+                      'num [&:is(td)]:text-right [&:is(td)]:tabular-nums [&:is(th)]:text-right [&:is(th)]:tabular-nums ' +
+                      (g.gain >= 0 ? 'positive text-(--positive)!' : 'negative text-(--negative)!')
+                    }
+                  >
                     {fmtMoney(g.gain, privacy)}
                   </td>
                 </tr>
@@ -138,7 +187,11 @@ export function Tax({
       >
         <EventTable entries={income} privacy={privacy} name={name} />
       </Panel>
-      <div className="notice">
+      <div
+        className={
+          'notice border border-solid border-(--border) bg-(--surface) py-3.75 px-4.25 text-(--sub) flex items-start gap-2.75 text-sm [&_svg]:text-(--brand) max-mobile:text-xs rounded-card-lg'
+        }
+      >
         <Info size={17} /> Ledger report only, not a tax calculation or filing-ready Schedule 112A.
         Tax rates, exemptions, grandfathering and corporate-action adjustments are not yet ported.
       </div>

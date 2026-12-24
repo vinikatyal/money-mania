@@ -47,12 +47,19 @@ export function WorkspaceOverlays() {
         />
       )}
       {toast && (
-        <div className="toast" role="status">
+        <div
+          className={
+            'toast fixed z-80 bottom-6 right-6 bg-(--surface) border border-solid border-(--border) rounded-card text-(--ink) shadow-toast flex items-center gap-3 py-3.25 px-3.75 font-semibold [&>svg]:text-(--positive) [&_.icon-button]:w-8 [&_.icon-button]:h-8 max-mobile:bottom-3 max-mobile:right-3 max-mobile:left-3 max-mobile:justify-between'
+          }
+          role="status"
+        >
           <CheckCircle2 size={19} />
           {toast}
           <button
             aria-label="Dismiss notification"
-            className="icon-button"
+            className={
+              'icon-button inline-flex items-center justify-center gap-2 text-sm font-semibold whitespace-nowrap w-10 h-10 p-0 text-(--sub) bg-transparent [&:hover:not(:disabled)]:bg-(--hover) [&:hover:not(:disabled)]:text-(--ink) [&.pressed]:bg-(--hover) [&.pressed]:text-(--ink) rounded-circle min-w-10.5 min-h-10.5'
+            }
             onClick={() => setToast('')}
           >
             <X size={16} />

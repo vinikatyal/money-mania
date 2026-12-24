@@ -79,7 +79,12 @@ export function EntryDialog({
       description={`${mode === 'sample' ? 'Sample' : 'Real'} workspace`}
       close={close}
     >
-      <form className="dialog-form" onSubmit={submit}>
+      <form
+        className={
+          'dialog-form py-6 px-6.25 flex flex-col gap-4.25 [&_.footnote]:p-0 max-mobile:p-4.25'
+        }
+        onSubmit={submit}
+      >
         {form === 'member' ? (
           <>
             <Field label="Member name">
@@ -95,7 +100,11 @@ export function EntryDialog({
                 autoComplete="off"
               />
             </Field>
-            <div className="footnote">
+            <div
+              className={
+                'footnote text-label-lg text-(--sub) flex items-start gap-1.75 leading-normal pt-3 pb-4.75 px-5'
+              }
+            >
               <Info size={15} /> PAN stays in your local database and is masked on the interface.
             </div>
           </>
@@ -114,7 +123,11 @@ export function EntryDialog({
                 ))}
               </select>
             </Field>
-            <div className="form-grid">
+            <div
+              className={
+                'form-grid grid grid-cols-[1fr_1fr] gap-3.75 max-mobile:gap-3 max-mobile:[&_input]:min-w-0 max-mobile:[&_input]:text-lg max-mobile:[&_select]:min-w-0 max-mobile:[&_select]:text-lg'
+              }
+            >
               <Field label="Asset class">
                 <select
                   name="kind"
@@ -203,15 +216,35 @@ export function EntryDialog({
           </>
         )}
         {error && (
-          <div className="error" role="alert">
+          <div
+            className={
+              'error flex items-center gap-2.5 py-3 px-3.75 border border-solid [border-color:color-mix(in_srgb,_var(--negative)_35%,_transparent)] [background:color-mix(in_srgb,_var(--negative)_8%,_var(--surface))] text-(--negative) text-sm [&>span]:flex-1 [&>.icon-button]:w-7.5 [&>.icon-button]:h-7.5 [&>.icon-button]:text-[inherit] rounded-card-lg'
+            }
+            role="alert"
+          >
             {error}
           </div>
         )}
-        <div className="dialog-actions">
-          <button type="button" className="secondary" onClick={close}>
+        <div
+          className={
+            'dialog-actions flex items-center justify-end gap-2.5 border-t [border-top-style:solid] border-t-(--border-light) pt-4.25 mt-1'
+          }
+        >
+          <button
+            type="button"
+            className={
+              'secondary inline-flex items-center justify-center gap-2 text-sm font-semibold whitespace-nowrap bg-(--surface) border border-solid border-(--border) [&:hover:not(:disabled)]:bg-(--hover) [&:hover:not(:disabled)]:border-(--muted) min-h-11 rounded-pill-sm shadow-none py-2.5 px-4'
+            }
+            onClick={close}
+          >
             Cancel
           </button>
-          <button className="primary" disabled={busy}>
+          <button
+            className={
+              "primary inline-flex items-center justify-center gap-2 text-sm font-semibold whitespace-nowrap bg-(--brand) text-[#fff] border border-solid border-(--brand) [&:hover:not(:disabled)]:bg-(--brand2) [&:hover:not(:disabled)]:border-(--brand2) [:root[data-theme='dark']_&]:text-[#15382c] min-h-11 rounded-pill-sm shadow-none py-2.75 px-4.75"
+            }
+            disabled={busy}
+          >
             {busy ? 'Saving…' : 'Save'}
           </button>
         </div>

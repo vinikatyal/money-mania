@@ -45,10 +45,14 @@ export function HoldingDrawer({
       close={close}
       drawer
     >
-      <div className="drawer-body">
+      <div
+        className={
+          'drawer-body flex flex-col gap-5 py-6 px-6.25 [&>.status]:[align-self:flex-start] [&_h3]:text-body-lg [&_h3]:font-bold [&_.metric>strong]:text-display max-mobile:p-4.25'
+        }
+      >
         <Status text={kindLabel[h.kind]} tone="good" />
         {h.statementDate && (
-          <p className="muted">
+          <p className={'muted text-(--sub)'}>
             Reported balance as of {h.statementDate}. Units reflect later recorded transactions.
             Acquisition costs are incomplete; gains are unavailable.
           </p>
@@ -59,7 +63,11 @@ export function HoldingDrawer({
           value={fmtMoney(h.value, privacy)}
           note={<>Cost basis {fmtMoney(h.cost, privacy)}</>}
         />
-        <div className="detail-grid">
+        <div
+          className={
+            'detail-grid grid grid-cols-[1fr_1fr] gap-4.25 pt-0 pb-1.25 px-0 [&>div]:flex [&>div]:flex-col [&>div]:gap-1 [&_span]:text-xs [&_span]:text-(--sub) [&_b]:tabular-nums [&_b]:[overflow-wrap:anywhere]'
+          }
+        >
           <div>
             <span>Units</span>
             <b>{fmtQty(h.units, privacy)}</b>
@@ -82,15 +90,32 @@ export function HoldingDrawer({
           </div>
           <div>
             <span>Unrealized gain / loss</span>
-            <b className={h.gain === null ? '' : h.gain >= 0 ? 'positive' : 'negative'}>
+            <b
+              className={
+                h.gain === null
+                  ? ''
+                  : h.gain >= 0
+                    ? 'positive text-(--positive)!'
+                    : 'negative text-(--negative)!'
+              }
+            >
               {fmtMoney(h.gain, privacy)}
             </b>
           </div>
         </div>
         {!readOnly && !fixed(h.kind) && (
-          <form className="price-form" onSubmit={save}>
+          <form
+            className={
+              'price-form [&_h3]:text-body-lg [&_h3]:font-bold border border-solid border-(--border) rounded-xl p-4 flex flex-col gap-3.5'
+            }
+            onSubmit={save}
+          >
             <h3>Update valuation</h3>
-            <div className="form-grid">
+            <div
+              className={
+                'form-grid grid grid-cols-[1fr_1fr] gap-3.75 max-mobile:gap-3 max-mobile:[&_input]:min-w-0 max-mobile:[&_input]:text-lg max-mobile:[&_select]:min-w-0 max-mobile:[&_select]:text-lg'
+              }
+            >
               <Field label="Price / NAV (₹)">
                 <input
                   name="price"
@@ -105,16 +130,36 @@ export function HoldingDrawer({
                 <input required name="date" type="date" max={today()} defaultValue={today()} />
               </Field>
             </div>
-            <button className="primary full" disabled={busy}>
+            <button
+              className={
+                "primary full w-full justify-center inline-flex items-center gap-2 text-sm font-semibold whitespace-nowrap bg-(--brand) text-[#fff] border border-solid border-(--brand) [&:hover:not(:disabled)]:bg-(--brand2) [&:hover:not(:disabled)]:border-(--brand2) [:root[data-theme='dark']_&]:text-[#15382c] min-h-11 rounded-pill-sm shadow-none py-2.75 px-4.75"
+              }
+              disabled={busy}
+            >
               {busy ? 'Saving…' : 'Save price'}
             </button>
-            {error && <p className="error">{error}</p>}
+            {error && (
+              <p
+                className={
+                  'error flex items-center gap-2.5 py-3 px-3.75 border border-solid [border-color:color-mix(in_srgb,_var(--negative)_35%,_transparent)] [background:color-mix(in_srgb,_var(--negative)_8%,_var(--surface))] text-(--negative) text-sm [&>span]:flex-1 [&>.icon-button]:w-7.5 [&>.icon-button]:h-7.5 [&>.icon-button]:text-[inherit] rounded-card-lg'
+                }
+              >
+                {error}
+              </p>
+            )}
           </form>
         )}
         <h3>{h.cost === null ? 'Recorded lots (incomplete)' : 'Open FIFO lots'}</h3>
-        {!h.lots.length && <p className="muted">No acquisition lots recorded yet.</p>}
+        {!h.lots.length && (
+          <p className={'muted text-(--sub)'}>No acquisition lots recorded yet.</p>
+        )}
         {h.lots.map((l) => (
-          <div className="lot-row" key={l.id}>
+          <div
+            className={
+              'lot-row flex justify-between items-center border-b [border-bottom-style:solid] border-b-(--border-light) pb-3.25 [&_b]:text-sm [&_strong]:tabular-nums'
+            }
+            key={l.id}
+          >
             <div>
               <b>{l.date}</b>
               <small>{fmtQty(l.units, privacy)} units</small>
