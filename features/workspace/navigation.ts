@@ -1,5 +1,7 @@
 import {
   ChartPie,
+  ChartNoAxesCombined,
+  RefreshCw,
   Landmark,
   Inbox,
   Bell,
@@ -34,6 +36,16 @@ export const pages = {
     label: 'Asset allocation',
     description: 'See how your investments are distributed across asset classes.',
     icon: ChartPie,
+  },
+  performance: {
+    label: 'Performance',
+    description: 'Understand money-weighted returns from recorded cash flows and valuations.',
+    icon: ChartNoAxesCombined,
+  },
+  prices: {
+    label: 'Market prices',
+    description: 'Refresh public closing prices and fund NAVs without sharing your portfolio.',
+    icon: RefreshCw,
   },
   deposits: {
     label: 'Fixed deposits',
@@ -85,8 +97,11 @@ export const pages = {
 export type PageId = keyof typeof pages;
 export const navigation: { section: string; items: PageId[] }[] = [
   { section: 'Your companion', items: ['chat'] },
-  { section: 'Portfolio', items: ['overview', 'holdings', 'deposits', 'allocation'] },
-  { section: 'Activity', items: ['inbox', 'transactions', 'imports', 'reconcile'] },
+  {
+    section: 'Portfolio',
+    items: ['overview', 'holdings', 'deposits', 'allocation', 'performance'],
+  },
+  { section: 'Activity', items: ['inbox', 'transactions', 'imports', 'reconcile', 'prices'] },
   { section: 'Reports', items: ['alerts', 'tax', 'health'] },
   { section: 'Workspace', items: ['settings'] },
 ];

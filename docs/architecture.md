@@ -10,6 +10,8 @@ Moniq is a Next.js App Router application. Route files select a feature view and
 | `/chat`         | Ask Moniq guided conversation and statement import                    |
 | `/holdings`     | Positions and open lots                                               |
 | `/allocation`   | Asset allocation, company look-through and fund overlap               |
+| `/prices`       | Public market-price refresh status and automatic-refresh preference   |
+| `/performance`  | Recorded cash-flow XIRR and per-holding performance                   |
 | `/deposits`     | Fixed-deposit details, balances and maturity dates                    |
 | `/inbox`        | Corporate-action proposals, approval, rejection and undo              |
 | `/alerts`       | On-device maturity, data freshness and review reminders               |
@@ -55,4 +57,8 @@ Conversation content stays in memory, is capped at 20 conversations and 50 turns
 
 Finance workflows live in `features/finance/`; validation, exposure, overlap, proposals and alerts are in `lib/domain/finance.ts`. Additive finance records use `moniq-finance-v1` in the existing metadata table. `ledgerSnapshot` exposes optional `finance` data, defaulting to empty data for existing vaults. Full-backup validation checks records and owner references.
 
-FD ledger amounts use cash-balance semantics alongside EPF/PPF. SPLIT and BONUS entries are replayed before ordinary transactions on the effective date. Corporate approvals re-check the original holding history, require complete lots for share changes, and create one reversible ledger entry. Post-action pricing is required. The inbox currently reviews manually proposed corporate actions; statement imports keep their existing preview flow. External data feeds, notifications and filing-ready corporate-action tax treatment are outside this implementation.
+FD ledger amounts use cash-balance semantics alongside EPF/PPF. SPLIT and BONUS entries are replayed before ordinary transactions on the effective date. Corporate approvals re-check the original holding history, require complete lots for share changes, and create one reversible ledger entry. Post-action pricing is required. The inbox currently reviews manually proposed corporate actions; statement imports keep their existing preview flow. Corporate-action/disclosure feeds, phone notifications and filing-ready corporate-action tax treatment are outside this implementation.
+
+`lib/market/feed-server.ts` is server-only and downloads the same public AMFI/NSE bulk files for every client. `/api/market-prices` is GET-only and accepts no query parameters or portfolio input. Parsed public prices are cached in server memory; household identity never enters that code. `lib/market/prices.ts` matches exact identifiers locally and refuses stale or ambiguous matches. `MarketPricesProvider` survives route navigation, cancels outstanding downloads on lock and controls optional foreground refresh. `syncPrices` checks current holdings and saved quote dates again inside the vault mutation.
+
+`lib/domain/performance.ts` derives external invested-asset flows, excludes retained interest from receipts and solves conventional cash flows using bounded log-rate bisection. Non-conventional flows are withheld rather than selecting one possible root. Missing acquisition/valuation coverage prevents a result. `lib/domain/allocation-targets.ts` validates household/owner weights and calculates drift across the full owner scope; missing valuations suppress actionable adjustments in the view. Finance metadata adds optional `targets` and `autoPrices`; quotes add optional `source`. Older backups remain valid.

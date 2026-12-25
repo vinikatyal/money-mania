@@ -41,7 +41,7 @@ export function HealthView() {
       </Panel>
       <Panel
         title="Stale quotes"
-        description="Recorded prices more than seven days old. Quote updates are manual."
+        description="Recorded prices more than seven days old. Refresh supported assets in Market prices, or update a quote manually."
       >
         {stale.length ? (
           <HoldingTable

@@ -1,3 +1,4 @@
+import { validateTarget, type AllocationTarget } from './allocation-targets.ts';
 import { portfolioHoldings, replay, validateDraft } from './ledger.ts';
 import { isDate, keyOf, quoteKey, today, type Holding, type Snapshot } from './model.ts';
 import { readCsv } from '../statements/csv.ts';
@@ -36,6 +37,8 @@ export type Proposal = {
   entryId?: string;
 };
 export type FinanceData = {
+  targets?: AllocationTarget[];
+  autoPrices?: boolean;
   deposits: Deposit[];
   disclosures: Disclosure[];
   proposals: Proposal[];
@@ -134,6 +137,14 @@ export function validateFinance(raw: unknown): FinanceData {
     )
   )
     throw Error('Invalid finance data.');
+  if (f.autoPrices !== undefined && typeof f.autoPrices !== 'boolean')
+    throw Error('Invalid price-refresh preference.');
+  if (f.targets !== undefined) {
+    if (!Array.isArray(f.targets)) throw Error('Invalid allocation targets.');
+    f.targets.forEach(validateTarget);
+    if (new Set(f.targets.map((t) => t.member)).size !== f.targets.length)
+      throw Error('Duplicate allocation target.');
+  }
   f.deposits.forEach(validateDeposit);
   f.disclosures.forEach(validateDisclosure);
   for (const p of f.proposals) {

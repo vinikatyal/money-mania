@@ -1,3 +1,4 @@
+import { validateTarget } from './allocation-targets.ts';
 import {
   FINANCE_KEY,
   financeFromMetadata,
@@ -17,6 +18,7 @@ import { validateDraft } from './ledger.ts';
 import {
   eventTypes,
   keyOf,
+  quoteKey as assetQuoteKey,
   isDate,
   kinds,
   today,
@@ -138,10 +140,17 @@ function validQuote(q: Quote): Quote {
     q.date > today() ||
     !Number.isFinite(q.price) ||
     q.price <= 0 ||
-    q.price > 1e12
+    q.price > 1e12 ||
+    (q.source !== undefined && !['AMFI', 'NSE'].includes(q.source))
   )
     throw Error('Invalid price or date.');
-  return { ...q, symbol: q.symbol.toUpperCase() };
+  return {
+    symbol: q.symbol.trim().toUpperCase(),
+    kind: q.kind,
+    date: q.date,
+    price: q.price,
+    ...(q.source ? { source: q.source } : {}),
+  };
 }
 function addBalance(t: Tables, b: Omit<Balance, 'id'>) {
   if (!b || typeof b !== 'object') throw Error('Invalid balance.');
@@ -222,6 +231,60 @@ export function applyAction(ledger: Ledger, body: Record<string, unknown>) {
     t.metadata.push({ key: FINANCE_KEY, value: JSON.stringify(finance) });
   };
   switch (body.action) {
+    case 'allocationTarget': {
+      const target = validateTarget(body.target);
+      if (target.member !== 'all') member(t, target.member);
+      finance.targets = [
+        ...(finance.targets ?? []).filter((x) => x.member !== target.member),
+        target,
+      ];
+      saveFinance();
+      break;
+    }
+    case 'clearAllocationTarget': {
+      finance.targets = (finance.targets ?? []).filter((x) => x.member !== body.member);
+      saveFinance();
+      break;
+    }
+    case 'autoPrices': {
+      if (typeof body.enabled !== 'boolean') throw Error('Invalid automatic refresh setting.');
+      finance.autoPrices = body.enabled;
+      saveFinance();
+      break;
+    }
+    case 'syncPrices': {
+      if (!Array.isArray(body.quotes) || body.quotes.length > 10000)
+        throw Error('Invalid price batch.');
+      const updates = body.quotes.map((q) => validQuote(q as Quote));
+      const s = ledgerSnapshot(ledger);
+      const held = new Set(
+        portfolioHoldings(s.entries, s.quotes, s.balances, today()).map((h) =>
+          assetQuoteKey(h.kind, h.symbol),
+        ),
+      );
+      for (const q of updates) {
+        if (
+          !held.has(assetQuoteKey(q.kind, q.symbol)) ||
+          !q.source ||
+          (q.source === 'AMFI' ? q.kind !== 'mutual_fund' : !['equity', 'etf'].includes(q.kind)) ||
+          Date.parse(today()) - Date.parse(q.date) > 7 * 86400000
+        )
+          throw Error('Automatic prices must be recent, sourced and match an open holding.');
+      }
+      for (const q of updates) {
+        const key = assetQuoteKey(q.kind, q.symbol);
+        // Re-check the latest vault so another update cannot overwrite a manual or newer quote.
+        if (
+          [...s.quotes, ...t.quotes].some(
+            (old) => assetQuoteKey(old.kind, old.symbol) === key && old.date >= q.date,
+          )
+        )
+          continue;
+        t.quotes.push(q);
+      }
+      break;
+    }
+
     case 'deposit': {
       const d = validateDeposit(body.deposit);
       member(t, d.member);
@@ -468,7 +531,8 @@ export function validateLedger(raw: unknown): Ledger {
       !kinds.includes(q.kind) ||
       !isDate(q.date) ||
       !num(q.price) ||
-      q.price <= 0
+      q.price <= 0 ||
+      (q.source !== undefined && !['AMFI', 'NSE'].includes(q.source))
     )
       fail();
   for (const q of t.batch_quotes) if (!batches.has(q.batch)) fail();
@@ -489,6 +553,8 @@ export function validateLedger(raw: unknown): Ledger {
   unique(t.metadata, (r) => r.key);
   for (const r of t.metadata) if (!text(r.key) || typeof r.value !== 'string') fail();
   const finance = financeFromMetadata(t.metadata);
+  for (const target of finance.targets ?? [])
+    if (target.member !== 'all' && !members.has(target.member)) fail();
   for (const d of finance.deposits) if (!members.has(d.member)) fail();
   for (const p of finance.proposals) {
     if (!members.has(p.member) || (p.entryId && !entries.has(p.entryId))) fail();

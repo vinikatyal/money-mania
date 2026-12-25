@@ -53,7 +53,13 @@ export type Entry = {
   batch: string | null;
 };
 export type Draft = Omit<Entry, 'id' | 'batch'>;
-export type Quote = { symbol: string; kind: Kind; date: string; price: number };
+export type Quote = {
+  symbol: string;
+  kind: Kind;
+  date: string;
+  price: number;
+  source?: 'AMFI' | 'NSE';
+};
 export type Lot = { id: string; date: string; units: number; cost: number };
 export type Holding = {
   key: string;
