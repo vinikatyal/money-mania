@@ -110,6 +110,7 @@ See [the architecture guide](docs/architecture.md) for boundaries, routes, and h
 
 - Household and per-member/asset-class portfolio views
 - Manual transactions, FIFO open lots, realized gains and income
+- NPS Tier I/Tier II scheme tracking by owner, account and pension fund manager; contributions, withdrawals, manual NAVs, closing balances and E/C/G/A/composite asset mix. Older NPS entries remain visible with unclassified details until edited. NPS statement PDF parsing and automatic NPS NAV downloads are not supported.
 - Manual dated quotes and valuation history
 - Detailed and summary mutual fund CAS PDF, including password-protected files
 - NSDL e-CAS PDF: NSDL/CDSL demat holdings, bonds, mutual fund folio balances and priced mutual fund transactions. Statement-reported holdings, including sovereign gold bonds under Government Securities, appear in portfolio valuations without creating acquisition lots.
@@ -119,7 +120,7 @@ See [the architecture guide](docs/architecture.md) for boundaries, routes, and h
 
 ## Limitations
 
-The original Python SQLite schema, historical market-price backfill, exchange corporate-action feeds, mergers and fractional entitlements, NPS-specific rules, automatic fund-disclosure feeds, TWR/benchmark comparison, filing-ready tax calculations, scanned PDFs and unsupported broker formats are not fully ported. The portfolio uses the latest statement closing balance plus later recorded unit movements when ledger units do not reconcile. Unknown acquisition costs and unrealized returns are excluded rather than estimated. FIFO gains remain based on recorded transactions. JavaScript number calculations require verification before accounting or tax use. This is a personal portfolio tool, not institutional accounting software.
+The original Python SQLite schema, historical market-price backfill, exchange corporate-action feeds, mergers and fractional entitlements, NPS statutory tax/withdrawal/annuity rules, automatic fund-disclosure feeds, TWR/benchmark comparison, filing-ready tax calculations, scanned PDFs and unsupported broker formats are not fully ported. The portfolio uses the latest statement closing balance plus later recorded unit movements when ledger units do not reconcile. Unknown acquisition costs and unrealized returns are excluded rather than estimated. FIFO gains remain based on recorded transactions. JavaScript number calculations require verification before accounting or tax use. This is a personal portfolio tool, not institutional accounting software.
 
 ## Credit
 

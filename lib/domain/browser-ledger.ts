@@ -1,3 +1,4 @@
+import { validateNpsScheme, validateNpsSchemes } from './nps.ts';
 import { validateTarget } from './allocation-targets.ts';
 import {
   FINANCE_KEY,
@@ -285,6 +286,55 @@ export function applyAction(ledger: Ledger, body: Record<string, unknown>) {
       break;
     }
 
+    case 'npsScheme':
+    case 'npsRecord': {
+      const scheme = validateNpsScheme(body.scheme);
+      member(t, scheme.member);
+      const schemes = [
+        ...(finance.npsSchemes ?? []).filter((s) => keyOf(s) !== keyOf(scheme)),
+        scheme,
+      ];
+      validateNpsSchemes(schemes);
+      if (body.action === 'npsRecord') {
+        const record = body.record as {
+          mode: string;
+          date: string;
+          units: number;
+          nav: number;
+          amount: number;
+          fees: number;
+        };
+        if (!record || !['CONTRIBUTION', 'WITHDRAWAL', 'balance', 'nav'].includes(record.mode))
+          throw Error('Choose a contribution, withdrawal, statement balance or NAV.');
+        const quote = validQuote({
+          kind: 'nps',
+          symbol: scheme.symbol,
+          date: record.date,
+          price: record.nav,
+        });
+        if (record.mode === 'balance') {
+          if (!Number.isFinite(record.units) || record.units < 0 || record.units > 1e12)
+            throw Error('Enter valid closing units.');
+          addBalance(t, { ...scheme, date: record.date, units: record.units });
+        } else if (record.mode !== 'nav') {
+          const draft = validateDraft({
+            ...scheme,
+            date: record.date,
+            type: record.mode,
+            quantity: record.units,
+            price: record.nav,
+            amount: record.amount,
+            fees: record.fees,
+          });
+          addEntry(t, draft);
+        }
+        t.quotes = t.quotes.filter((old) => quoteKey(old) !== quoteKey(quote));
+        t.quotes.push(quote);
+      }
+      finance.npsSchemes = schemes;
+      saveFinance();
+      break;
+    }
     case 'deposit': {
       const d = validateDeposit(body.deposit);
       member(t, d.member);
@@ -555,6 +605,7 @@ export function validateLedger(raw: unknown): Ledger {
   const finance = financeFromMetadata(t.metadata);
   for (const target of finance.targets ?? [])
     if (target.member !== 'all' && !members.has(target.member)) fail();
+  for (const s of finance.npsSchemes ?? []) if (!members.has(s.member)) fail();
   for (const d of finance.deposits) if (!members.has(d.member)) fail();
   for (const p of finance.proposals) {
     if (!members.has(p.member) || (p.entryId && !entries.has(p.entryId))) fail();

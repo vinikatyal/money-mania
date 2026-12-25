@@ -38,6 +38,8 @@ test('chat preserves unknown values and distinguishes genuine zero gains', () =>
 });
 
 test('chat routes supported prompts and leaves unsupported requests explicit', () => {
+  assert.equal(chatTopic('Track my NPS statement'), 'nps');
+  assert.equal(chatTopic('National Pension System balance'), 'nps');
   assert.equal(chatTopic('Show my holdings'), 'overview');
   assert.equal(chatTopic('Explain unrealized P&L'), 'pnl');
   assert.equal(chatTopic('How are my investments allocated?'), 'allocation');

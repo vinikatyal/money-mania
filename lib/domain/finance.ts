@@ -1,3 +1,4 @@
+import { validateNpsSchemes, type NpsScheme } from './nps.ts';
 import { validateTarget, type AllocationTarget } from './allocation-targets.ts';
 import { portfolioHoldings, replay, validateDraft } from './ledger.ts';
 import { isDate, keyOf, quoteKey, today, type Holding, type Snapshot } from './model.ts';
@@ -37,6 +38,7 @@ export type Proposal = {
   entryId?: string;
 };
 export type FinanceData = {
+  npsSchemes?: NpsScheme[];
   targets?: AllocationTarget[];
   autoPrices?: boolean;
   deposits: Deposit[];
@@ -137,6 +139,7 @@ export function validateFinance(raw: unknown): FinanceData {
     )
   )
     throw Error('Invalid finance data.');
+  if (f.npsSchemes !== undefined) validateNpsSchemes(f.npsSchemes);
   if (f.autoPrices !== undefined && typeof f.autoPrices !== 'boolean')
     throw Error('Invalid price-refresh preference.');
   if (f.targets !== undefined) {

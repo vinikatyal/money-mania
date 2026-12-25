@@ -70,6 +70,27 @@ export function PortfolioAnswer({
     );
   }
   function answer(topic: ChatTopic) {
+    if (topic === 'nps') {
+      const nps = holdings.filter((h) => h.kind === 'nps');
+      const pension = chatMetrics(nps);
+      return (
+        <>
+          <h3>Your NPS investments</h3>
+          <p>
+            {nps.length
+              ? `Recorded NPS value: ${fmtMoney(pension.value, privacy)}${pension.missingPrices ? ' (partial; some NAVs are missing)' : ''}.`
+              : 'No current NPS holdings in this selection.'}
+          </p>
+          <p>
+            Track Tier I and Tier II schemes, contributions, withdrawals, statement closing units
+            and dated NAVs. Closing balances alone do not establish acquisition costs or returns.
+          </p>
+          <Link href="/nps" className="chat-action inline-flex items-center gap-2">
+            Open NPS tracker <ArrowRight size={15} />
+          </Link>
+        </>
+      );
+    }
     if (topic === 'import')
       return (
         <>

@@ -1,6 +1,7 @@
 import type { Holding } from '../../lib/domain/model.ts';
-export type ChatTopic = 'overview' | 'allocation' | 'pnl' | 'health' | 'import' | 'help';
+export type ChatTopic = 'nps' | 'overview' | 'allocation' | 'pnl' | 'health' | 'import' | 'help';
 export function chatTopic(text: string): ChatTopic {
+  if (/\bnps\b|national pension/i.test(text)) return 'nps';
   if (/upload|import|statement|\bcas\b|pdf/i.test(text)) return 'import';
   if (/profit|loss|p&l|pnl|return|gain/i.test(text)) return 'pnl';
   if (/allocat|divers|spread|asset|invested/i.test(text)) return 'allocation';

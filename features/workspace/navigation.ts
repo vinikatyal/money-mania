@@ -47,6 +47,11 @@ export const pages = {
     description: 'Refresh public closing prices and fund NAVs without sharing your portfolio.',
     icon: RefreshCw,
   },
+  nps: {
+    label: 'NPS',
+    description: 'Track pension schemes, Tier I and Tier II balances, contributions and NAVs.',
+    icon: ShieldCheck,
+  },
   deposits: {
     label: 'Fixed deposits',
     description: 'Track deposit balances, interest rates and maturity dates.',
@@ -99,7 +104,7 @@ export const navigation: { section: string; items: PageId[] }[] = [
   { section: 'Your companion', items: ['chat'] },
   {
     section: 'Portfolio',
-    items: ['overview', 'holdings', 'deposits', 'allocation', 'performance'],
+    items: ['overview', 'holdings', 'deposits', 'nps', 'allocation', 'performance'],
   },
   { section: 'Activity', items: ['inbox', 'transactions', 'imports', 'reconcile', 'prices'] },
   { section: 'Reports', items: ['alerts', 'tax', 'health'] },
